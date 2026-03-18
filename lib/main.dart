@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'Customer/customer_main_page.dart'; // keep your existing page
+import 'Customer/customer_main_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,9 +17,12 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.black),
         useMaterial3: true,
-        // Global monochrome theme
+        // Global thick, rounded outline for all text fields
         inputDecorationTheme: InputDecorationTheme(
-          labelStyle: const TextStyle(color: Colors.black, fontWeight: FontWeight.w600),
+          labelStyle: const TextStyle(
+            color: Colors.black,
+            fontWeight: FontWeight.w600,
+          ),
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
@@ -31,7 +34,7 @@ class MyApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const LoginPage(), // ← Login first
+      home: const LoginPage(),
     );
   }
 }
@@ -60,8 +63,7 @@ class _LoginPageState extends State<LoginPage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      // TODO: Replace this with Firebase Auth sign-in.
-      // For now, just simulate and navigate to the customer page.
+      // TODO: Replace with Firebase Auth sign-in.
       await Future.delayed(const Duration(milliseconds: 600));
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
@@ -74,150 +76,127 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    const stroke = 3.0;
     const ink = Colors.black;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF),
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              // Outer phone-like frame (optional but matches the mock)
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(36),
-                  border: Border.all(color: ink, width: stroke),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: ink, width: stroke),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Bigger logo
+                SizedBox(
+                  height: 96, // adjust 80–120 as you like
+                  child: Image.asset(
+                    'assets/images/JomRideLogo.png', // ensure pubspec.yaml path matches
+                    fit: BoxFit.contain,
                   ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        // Logo row: "Jom Ride" + car icon silhouette
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: ink, width: stroke),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: const [
-                                  Text("Jom", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                                  SizedBox(width: 6),
-                                  Text("Ride", style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-                                ],
-                              ),
+                ),
+
+                const SizedBox(height: 24),
+
+                const Text(
+                  "Log in",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
+                    color: ink,
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Form (fields narrower than the button)
+                Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      // E-mail — label inside top-left
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280), // field width
+                          child: TextFormField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              labelText: 'E-mail',
+                              floatingLabelBehavior: FloatingLabelBehavior.always, // top-left inside box
                             ),
-                            const SizedBox(width: 10),
-                            const Icon(Icons.directions_car_filled, size: 40, color: ink),
-                          ],
-                        ),
-
-                        const SizedBox(height: 28),
-
-                        // Big "Log in" title
-                        const Text(
-                          "Log in",
-                          style: TextStyle(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w900,
-                            color: ink,
-                            height: 1.1,
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) return 'Required';
+                              if (!v.contains('@')) return 'Invalid email';
+                              return null;
+                            },
                           ),
                         ),
+                      ),
 
-                        const SizedBox(height: 18),
+                      const SizedBox(height: 16),
 
-                        // Form fields with pill borders
-                        Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Text(
-                                "E-mail",
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ink),
-                              ),
-                              const SizedBox(height: 6),
-                              TextFormField(
-                                controller: _email,
-                                keyboardType: TextInputType.emailAddress,
-                                validator: (v) {
-                                  if (v == null || v.trim().isEmpty) return 'Required';
-                                  if (!v.contains('@')) return 'Invalid email';
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 16),
+                      // Password — label inside top-left
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280), // field width
+                          child: TextFormField(
+                            controller: _password,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Password',
+                              floatingLabelBehavior: FloatingLabelBehavior.always, // top-left inside box
+                            ),
+                            validator: (v) {
+                              if (v == null || v.isEmpty) return 'Required';
+                              if (v.length < 6) return 'Min 6 characters';
+                              return null;
+                            },
+                          ),
+                        ),
+                      ),
 
-                              const Text(
-                                "Password",
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ink),
-                              ),
-                              const SizedBox(height: 6),
-                              TextFormField(
-                                controller: _password,
-                                obscureText: true,
-                                validator: (v) {
-                                  if (v == null || v.isEmpty) return 'Required';
-                                  if (v.length < 6) return 'Min 6 characters';
-                                  return null;
-                                },
-                              ),
+                      const SizedBox(height: 28),
 
-                              const SizedBox(height: 28),
-
-                              // Outlined pill "Sign In" button
-                              SizedBox(
-                                height: 56,
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    side: const BorderSide(color: ink, width: stroke),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(28),
-                                    ),
-                                    foregroundColor: ink,
-                                    backgroundColor: Colors.white,
-                                  ),
-                                  onPressed: _busy ? null : _onSignIn,
-                                  child: _busy
-                                      ? const SizedBox(
-                                          height: 20,
-                                          width: 20,
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: ink),
-                                        )
-                                      : const Text(
-                                          "Sign In",
-                                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                                        ),
+                      // Sign In button — wider than fields
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 320), // button width (> 280)
+                          child: SizedBox(
+                            height: 56,
+                            width: double.infinity,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: ink, width: 3),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(28),
                                 ),
+                                foregroundColor: ink,
+                                backgroundColor: Colors.white,
                               ),
-
-                              // Keep bottom spacing similar to your mock
-                              const SizedBox(height: 12),
-                            ],
+                              onPressed: _busy ? null : _onSignIn,
+                              child: _busy
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+                                    )
+                                  : const Text(
+                                      "Sign In",
+                                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                                    ),
+                            ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+
+                      const SizedBox(height: 12),
+                    ],
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         ),

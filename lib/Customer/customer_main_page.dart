@@ -30,7 +30,11 @@ class CustomerMainPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(36),
                   border: Border.all(color: _ink, width: _stroke),
                   boxShadow: const [
-                    BoxShadow(blurRadius: 24, color: Colors.black12, offset: Offset(0, 8)),
+                    BoxShadow(
+                      blurRadius: 24,
+                      color: Colors.black12,
+                      offset: Offset(0, 8),
+                    ),
                   ],
                 ),
                 child: Padding(
@@ -41,7 +45,10 @@ class CustomerMainPage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: _ink, width: _stroke),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -122,7 +129,9 @@ class CustomerMainPage extends StatelessWidget {
                         // Bottom balance bar
                         Container(
                           decoration: const BoxDecoration(
-                            border: Border(top: BorderSide(color: _ink, width: _stroke)),
+                            border: Border(
+                              top: BorderSide(color: _ink, width: _stroke),
+                            ),
                           ),
                           padding: const EdgeInsets.only(top: 10),
                           child: Row(
@@ -130,11 +139,16 @@ class CustomerMainPage extends StatelessWidget {
                               Expanded(
                                 child: RichText(
                                   text: TextSpan(
-                                    style: const TextStyle(color: _ink, fontSize: 16),
+                                    style: const TextStyle(
+                                      color: _ink,
+                                      fontSize: 16,
+                                    ),
                                     children: [
                                       const TextSpan(
                                         text: "Balance: ",
-                                        style: TextStyle(color: Color(0xFF444444)),
+                                        style: TextStyle(
+                                          color: Color(0xFF444444),
+                                        ),
                                       ),
                                       TextSpan(
                                         text: balanceText,
@@ -160,10 +174,17 @@ class CustomerMainPage extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: _ink, width: _stroke),
+                                    border: Border.all(
+                                      color: _ink,
+                                      width: _stroke,
+                                    ),
                                   ),
                                   child: const Center(
-                                    child: Icon(Icons.add, size: 26, color: _ink),
+                                    child: Icon(
+                                      Icons.add,
+                                      size: 26,
+                                      color: _ink,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -200,9 +221,15 @@ class _LogoBadge extends StatelessWidget {
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text("Jom", style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          Text(
+            "Jom",
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+          ),
           SizedBox(width: 6),
-          Text("Ride", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+          Text(
+            "Ride",
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+          ),
         ],
       ),
     );
