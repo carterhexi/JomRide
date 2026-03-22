@@ -1,24 +1,19 @@
 import 'package:flutter/material.dart';
+import 'driver_data.dart';
 import 'driver_ride_request_page.dart';
 
-class DriverHomePage extends StatelessWidget {
+class DriverHomePage extends StatefulWidget {
   const DriverHomePage({super.key});
 
-  static const List<Map<String, String>> requests = [
-    {
-      'name': 'Anna',
-      'pickup': 'Jalan Bukit Bintang',
-      'dropoff': 'KLCC',
-    },
-    {
-      'name': 'Beego',
-      'pickup': 'Cheras',
-      'dropoff': 'Mid Valley',
-    },
-  ];
+  @override
+  State<DriverHomePage> createState() => _DriverHomePageState();
+}
 
+class _DriverHomePageState extends State<DriverHomePage> {
   @override
   Widget build(BuildContext context) {
+    final requests = DriverData.pendingRequests;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
@@ -39,20 +34,58 @@ class DriverHomePage extends StatelessWidget {
               const SizedBox(height: 16),
               _buildSummaryCards(),
               const SizedBox(height: 24),
-              const Text(
-                'New Ride Request',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'New Ride Request',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    '${requests.length} request(s)',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
-              ...requests.map(
-                (request) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildRequestCard(context, request),
+              if (requests.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: const [
+                      BoxShadow(
+                        blurRadius: 8,
+                        color: Colors.black12,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'No pending ride requests',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                ...requests.map(
+                  (request) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _buildRequestCard(context, request),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -61,9 +94,9 @@ class DriverHomePage extends StatelessWidget {
   }
 
   Widget _buildHeader() {
-    return Row(
+    return const Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: const [
+      children: [
         Text(
           'JomRide',
           style: TextStyle(
@@ -81,26 +114,26 @@ class DriverHomePage extends StatelessWidget {
 
   Widget _buildSummaryCards() {
     return Column(
-      children: const [
+      children: [
         Row(
           children: [
             Expanded(
               child: _SummaryCard(
                 title: "Today's Earnings",
-                value: 'RM 150',
+                value: DriverData.formatCurrency(DriverData.totalEarnings),
               ),
             ),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
               child: _SummaryCard(
                 title: 'Ride Completed',
-                value: '8',
+                value: '${DriverData.totalTrips}',
               ),
             ),
           ],
         ),
-        SizedBox(height: 12),
-        _SummaryCard(
+        const SizedBox(height: 12),
+        const _SummaryCard(
           title: 'Driver Rating',
           value: '4.9 ★',
           fullWidth: true,
@@ -111,21 +144,21 @@ class DriverHomePage extends StatelessWidget {
 
   Widget _buildRequestCard(
     BuildContext context,
-    Map<String, String> request,
+    Map<String, dynamic> request,
   ) {
     return InkWell(
       borderRadius: BorderRadius.circular(18),
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => DriverRideRequestPage(
-              customerName: request['name'] ?? '',
-              pickup: request['pickup'] ?? '',
-              dropoff: request['dropoff'] ?? '',
-            ),
+            builder: (_) => DriverRideRequestPage(request: request),
           ),
         );
+
+        if (mounted) {
+          setState(() {});
+        }
       },
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -152,7 +185,7 @@ class DriverHomePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    request['name'] ?? '',
+                    request['customerName'],
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,

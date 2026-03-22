@@ -1,0 +1,248 @@
+import 'package:flutter/material.dart';
+import 'driver_data.dart';
+
+class DriverHistoryPage extends StatefulWidget {
+  const DriverHistoryPage({super.key});
+
+  @override
+  State<DriverHistoryPage> createState() => _DriverHistoryPageState();
+}
+
+class _DriverHistoryPageState extends State<DriverHistoryPage> {
+  String selectedFilter = 'All';
+
+  @override
+  Widget build(BuildContext context) {
+    final allHistory = DriverData.history;
+
+    final filteredList = allHistory.where((item) {
+      if (selectedFilter == 'All') return true;
+      return item['status'] == selectedFilter.toLowerCase();
+    }).toList();
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F5F5),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(context),
+              const SizedBox(height: 20),
+              const Text(
+                'Trip History',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _buildFilterRow(),
+              const SizedBox(height: 20),
+              ..._buildGroupedHistory(filteredList),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back_ios_new),
+        ),
+        const Expanded(
+          child: Text(
+            'JomRide',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        const CircleAvatar(
+          radius: 22,
+          child: Icon(Icons.person),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterRow() {
+    final filters = ['All', 'Completed', 'Cancelled'];
+
+    return Row(
+      children: filters.map((filter) {
+        final isSelected = selectedFilter == filter;
+        return Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  selectedFilter = filter;
+                });
+              },
+              child: Container(
+                height: 46,
+                decoration: BoxDecoration(
+                  color: isSelected ? Colors.black : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.black12),
+                ),
+                child: Center(
+                  child: Text(
+                    filter,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: isSelected ? Colors.white : Colors.black,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  List<Widget> _buildGroupedHistory(List<Map<String, dynamic>> filteredList) {
+    final Map<String, List<Map<String, dynamic>>> grouped = {};
+
+    for (final item in filteredList) {
+      grouped.putIfAbsent(item['date'], () => []).add(item);
+    }
+
+    final widgets = <Widget>[];
+
+    grouped.forEach((date, items) {
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            date,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      );
+
+      for (final item in items) {
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _buildHistoryCard(item),
+          ),
+        );
+      }
+    });
+
+    if (widgets.isEmpty) {
+      widgets.add(
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Center(
+            child: Text(
+              'No trip history found',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return widgets;
+  }
+
+  Widget _buildHistoryCard(Map<String, dynamic> item) {
+    final isCompleted = item['status'] == 'completed';
+    final fare = (item['fare'] as num).toDouble();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 8,
+            color: Colors.black12,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item['customerName'],
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${item['pickup']} → ${item['dropoff']}',
+            style: const TextStyle(
+              fontSize: 14,
+              color: Colors.black54,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                DriverData.formatCurrency(fare),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: isCompleted
+                      ? Colors.green.shade50
+                      : Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  DriverData.formatStatus(item['status']),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isCompleted
+                        ? Colors.green.shade700
+                        : Colors.red.shade700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

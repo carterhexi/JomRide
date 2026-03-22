@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'driver_home_page.dart';
+import 'driver_income_page.dart';
+import 'driver_profile_page.dart';
 
 class DriverMainPage extends StatefulWidget {
   const DriverMainPage({super.key});
@@ -11,11 +13,11 @@ class DriverMainPage extends StatefulWidget {
 class _DriverMainPageState extends State<DriverMainPage> {
   int currentIndex = 1;
 
-  late final List<Widget> pages = [
-    const DriverIncomePage(),
-    const DriverHomePage(),
-    const DriverProfilePage(),
-  ];
+  List<Widget> get pages => [
+        const DriverIncomePage(),
+        const DriverHomePage(),
+        const DriverProfilePage(),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -42,44 +44,6 @@ class _DriverMainPageState extends State<DriverMainPage> {
             label: 'Profile',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class DriverIncomePage extends StatelessWidget {
-  const DriverIncomePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color(0xFFF5F5F5),
-      body: SafeArea(
-        child: Center(
-          child: Text(
-            'Income Page Placeholder',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class DriverProfilePage extends StatelessWidget {
-  const DriverProfilePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color(0xFFF5F5F5),
-      body: SafeArea(
-        child: Center(
-          child: Text(
-            'Profile Page Placeholder',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-          ),
-        ),
       ),
     );
   }
