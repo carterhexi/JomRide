@@ -1,5 +1,6 @@
 // lib/Customer/customer_main_page.dart
 import 'package:flutter/material.dart';
+import 'package:mae_assignment/Customer/book_rides.dart';
 
 class CustomerMainPage extends StatelessWidget {
   const CustomerMainPage({super.key});
@@ -16,187 +17,148 @@ class CustomerMainPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFE9ECEF),
       body: SafeArea(
-        child: Center(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final double maxW = constraints.maxWidth;
-              final double cardW = maxW > 480 ? 420 : (maxW * 0.94);
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top bar: logo + profile picture (no border)
+              Row(
+                children: [
+                  const _LogoBadge(),
+                  const Spacer(),
+                  SizedBox(
+                    height: 48,
+                    width: 48,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        8,
+                      ), // keep rounded corners
+                      child: Image.asset(
+                        'assets/images/CustomerProfilePic.png',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
 
-              return Container(
-                width: cardW,
-                margin: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(36),
-                  border: Border.all(color: _ink, width: _stroke),
-                  boxShadow: const [
-                    BoxShadow(
-                      blurRadius: 24,
-                      color: Colors.black12,
-                      offset: Offset(0, 8),
+              const SizedBox(height: 12),
+
+              // Greeting
+              Text(
+                "Welcome, $userName!",
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: _ink,
+                  height: 1.2,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // 2×2 grid of action tiles
+              GridView.count(
+                crossAxisCount: 2,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 16,
+                childAspectRatio: 1.05,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  ActionTile(
+                    icon: Icons.directions_car_filled,
+                    label: "Book\nRides",
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const BookRidesPage(),
+                        ),
+                      );
+                    },
+                  ),
+                  ActionTile(
+                    icon: Icons.person,
+                    label: "Profile",
+                    onTap: () {
+                      // TODO: Navigator.push to Profile page
+                    },
+                  ),
+                  ActionTile(
+                    icon: Icons.history,
+                    label: "History",
+                    onTap: () {
+                      // TODO: Navigator.push to History page
+                    },
+                  ),
+                  ActionTile(
+                    icon: Icons.local_offer_outlined,
+                    label: "Discounts",
+                    onTap: () {
+                      // TODO: Navigator.push to Discounts page
+                    },
+                  ),
+                ],
+              ),
+
+              const Spacer(),
+
+              // Bottom balance bar
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: _ink, width: _stroke),
+                  ),
+                ),
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: RichText(
+                        text: TextSpan(
+                          style: const TextStyle(color: _ink, fontSize: 16),
+                          children: [
+                            const TextSpan(
+                              text: "Balance: ",
+                              style: TextStyle(color: Color(0xFF444444)),
+                            ),
+                            TextSpan(
+                              text: balanceText,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: _ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Circular "+" button
+                    InkWell(
+                      onTap: () {
+                        // TODO: Top up / add funds action
+                      },
+                      borderRadius: BorderRadius.circular(28),
+                      child: Container(
+                        height: 54,
+                        width: 54,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: _ink, width: _stroke),
+                        ),
+                        child: const Center(
+                          child: Icon(Icons.add, size: 26, color: _ink),
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: _ink, width: _stroke),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Top bar: logo + avatar box
-                        Row(
-                          children: [
-                            const _LogoBadge(),
-                            const Spacer(),
-                            Container(
-                              height: 48,
-                              width: 48,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFDADADA),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: _ink, width: _stroke),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        // Greeting
-                        Text(
-                          "Welcome, $userName!",
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            color: _ink,
-                            height: 1.2,
-                          ),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        // 2×2 grid of action tiles
-                        GridView.count(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 16,
-                          crossAxisSpacing: 16,
-                          childAspectRatio: 1.05,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          children: [
-                            ActionTile(
-                              icon: Icons.directions_car_filled,
-                              label: "Book\nRides",
-                              onTap: () {
-                                // TODO: Navigator.push to Book Rides page
-                              },
-                            ),
-                            ActionTile(
-                              icon: Icons.person,
-                              label: "Profile",
-                              onTap: () {
-                                // TODO: Navigator.push to Profile page
-                              },
-                            ),
-                            ActionTile(
-                              icon: Icons.history,
-                              label: "History",
-                              onTap: () {
-                                // TODO: Navigator.push to History page
-                              },
-                            ),
-                            ActionTile(
-                              icon: Icons.local_offer_outlined,
-                              label: "Discounts",
-                              onTap: () {
-                                // TODO: Navigator.push to Discounts page
-                              },
-                            ),
-                          ],
-                        ),
-
-                        const Spacer(),
-
-                        // Bottom balance bar
-                        Container(
-                          decoration: const BoxDecoration(
-                            border: Border(
-                              top: BorderSide(color: _ink, width: _stroke),
-                            ),
-                          ),
-                          padding: const EdgeInsets.only(top: 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: RichText(
-                                  text: TextSpan(
-                                    style: const TextStyle(
-                                      color: _ink,
-                                      fontSize: 16,
-                                    ),
-                                    children: [
-                                      const TextSpan(
-                                        text: "Balance: ",
-                                        style: TextStyle(
-                                          color: Color(0xFF444444),
-                                        ),
-                                      ),
-                                      TextSpan(
-                                        text: balanceText,
-                                        style: const TextStyle(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w900,
-                                          color: _ink,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              // Circular "+" button
-                              InkWell(
-                                onTap: () {
-                                  // TODO: Top up / add funds action
-                                },
-                                borderRadius: BorderRadius.circular(28),
-                                child: Container(
-                                  height: 54,
-                                  width: 54,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: _ink,
-                                      width: _stroke,
-                                    ),
-                                  ),
-                                  child: const Center(
-                                    child: Icon(
-                                      Icons.add,
-                                      size: 26,
-                                      color: _ink,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
+              ),
+            ],
           ),
         ),
       ),
@@ -205,33 +167,16 @@ class CustomerMainPage extends StatelessWidget {
 }
 
 /// “Jom Ride” outlined badge to match your style
+/// JomRide logo image badge
+/// JomRide logo (no border)
 class _LogoBadge extends StatelessWidget {
   const _LogoBadge();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(width: 3, color: Colors.black),
-        color: Colors.white,
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            "Jom",
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-          ),
-          SizedBox(width: 6),
-          Text(
-            "Ride",
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-          ),
-        ],
-      ),
+    return SizedBox(
+      height: 53,
+      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
     );
   }
 }
