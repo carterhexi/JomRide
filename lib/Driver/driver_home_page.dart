@@ -1,129 +1,146 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'driver_data.dart';
+import 'package:flutter/material.dart';
 import 'driver_firestore_service.dart';
 import 'driver_ride_request_page.dart';
+import 'driver_service.dart';
 
-class DriverHomePage extends StatefulWidget {
+class DriverHomePage extends StatelessWidget {
   const DriverHomePage({super.key});
 
   @override
-  State<DriverHomePage> createState() => _DriverHomePageState();
-}
-
-class _DriverHomePageState extends State<DriverHomePage> {
-  @override
-  void initState() {
-    super.initState();
-    DriverFirestoreService.seedPendingRequestsIfEmpty();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final uid = DriverService.currentUid;
+
+    if (uid == null) {
+      return const Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Text('No logged in driver'),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 20),
-              const Text(
-                'Driver Dashboard',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildSummaryCards(),
-              const SizedBox(height: 24),
-              const Text(
-                'New Ride Request',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: DriverFirestoreService.pendingRequestsStream(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: CircularProgressIndicator(),
-                      ),
-                    );
-                  }
+        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: DriverService.driverStream(uid),
+          builder: (context, driverSnapshot) {
+            final driverData = driverSnapshot.data?.data() ?? {};
+            final totalEarnings =
+                (driverData['totalEarnings'] as num?)?.toDouble() ?? 0.0;
+            final totalTrips =
+                (driverData['totalTrips'] as num?)?.toInt() ?? 0;
+            final rating = (driverData['rating'] as num?)?.toDouble() ?? 4.9;
 
-                  if (snapshot.hasError) {
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Text(
-                        'Failed to load pending requests',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    );
-                  }
-
-                  final docs = snapshot.data?.docs ?? [];
-
-                  if (docs.isEmpty) {
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: const [
-                          BoxShadow(
-                            blurRadius: 8,
-                            color: Colors.black12,
-                            offset: Offset(0, 3),
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Driver Dashboard',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildSummaryCards(
+                    totalEarnings: totalEarnings,
+                    totalTrips: totalTrips,
+                    rating: rating,
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'New Ride Request',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: DriverFirestoreService.pendingRequestsStream(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: CircularProgressIndicator(),
                           ),
-                        ],
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'No pending ride requests',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                        );
+                      }
+
+                      if (snapshot.hasError) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
                           ),
-                        ),
-                      ),
-                    );
-                  }
+                          child: const Text(
+                            'Failed to load pending requests',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        );
+                      }
 
-                  return Column(
-                    children: docs.map((doc) {
-                      final request = {
-                        ...doc.data(),
-                        'docId': doc.id,
-                      };
+                      final docs = snapshot.data?.docs ?? [];
 
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _buildRequestCard(context, request),
+                      if (docs.isEmpty) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: const [
+                              BoxShadow(
+                                blurRadius: 8,
+                                color: Colors.black12,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'No pending ride requests',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+
+                      return Column(
+                        children: docs.map((doc) {
+                          final request = {
+                            ...doc.data(),
+                            'docId': doc.id,
+                          };
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _buildRequestCard(context, request),
+                          );
+                        }).toList(),
                       );
-                    }).toList(),
-                  );
-                },
+                    },
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -148,7 +165,11 @@ class _DriverHomePageState extends State<DriverHomePage> {
     );
   }
 
-  Widget _buildSummaryCards() {
+  Widget _buildSummaryCards({
+    required double totalEarnings,
+    required int totalTrips,
+    required double rating,
+  }) {
     return Column(
       children: [
         Row(
@@ -156,22 +177,22 @@ class _DriverHomePageState extends State<DriverHomePage> {
             Expanded(
               child: _SummaryCard(
                 title: "Today's Earnings",
-                value: DriverData.formatCurrency(DriverData.totalEarnings),
+                value: DriverService.formatCurrency(totalEarnings),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _SummaryCard(
                 title: 'Ride Completed',
-                value: '${DriverData.totalTrips}',
+                value: '$totalTrips',
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        const _SummaryCard(
+        _SummaryCard(
           title: 'Driver Rating',
-          value: '4.9 ★',
+          value: '${rating.toStringAsFixed(1)} ★',
           fullWidth: true,
         ),
       ],

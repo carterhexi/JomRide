@@ -1,8 +1,11 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 import 'Customer/customer_main_page.dart';
 import 'Driver/driver_main_page.dart';
+import 'Driver/driver_service.dart';
+import 'register_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -81,15 +84,55 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _busy = true);
 
     try {
-      // TODO: Replace with Firebase Auth sign-in later.
-      await Future.delayed(const Duration(milliseconds: 600));
+      final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _email.text.trim(),
+        password: _password.text.trim(),
+      );
+
+      final uid = credential.user?.uid;
+
+      if (uid == null) {
+        throw Exception('Missing uid');
+      }
+
+      final driverDoc = await DriverService.getDriverDoc(uid);
 
       if (!mounted) return;
 
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => const CustomerMainPage(),
-        ),
+      if (driverDoc.exists) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => const DriverMainPage(),
+          ),
+        );
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => const CustomerMainPage(),
+          ),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      String message = 'Login failed';
+
+      if (e.code == 'user-not-found') {
+        message = 'No user found for this email';
+      } else if (e.code == 'wrong-password') {
+        message = 'Wrong password';
+      } else if (e.code == 'invalid-email') {
+        message = 'Invalid email';
+      } else if (e.code == 'invalid-credential') {
+        message = 'Invalid email or password';
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Something went wrong during login')),
       );
     } finally {
       if (mounted) {
@@ -98,10 +141,10 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void _goToDriverDemo() {
-    Navigator.of(context).pushReplacement(
+  void _goToRegister() {
+    Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const DriverMainPage(),
+        builder: (_) => const RegisterPage(),
       ),
     );
   }
@@ -234,9 +277,9 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 12),
                       TextButton(
-                        onPressed: _goToDriverDemo,
+                        onPressed: _goToRegister,
                         child: const Text(
-                          "Continue as Driver (Demo)",
+                          "Register",
                           style: TextStyle(fontSize: 14),
                         ),
                       ),

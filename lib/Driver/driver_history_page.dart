@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'driver_data.dart';
 import 'driver_history_firestore_service.dart';
+import 'driver_service.dart';
 
 class DriverHistoryPage extends StatefulWidget {
   const DriverHistoryPage({super.key});
@@ -12,12 +12,6 @@ class DriverHistoryPage extends StatefulWidget {
 
 class _DriverHistoryPageState extends State<DriverHistoryPage> {
   String selectedFilter = 'All';
-
-  @override
-  void initState() {
-    super.initState();
-    DriverHistoryFirestoreService.seedHistoryIfEmpty();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +258,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                DriverData.formatCurrency(fare),
+                DriverService.formatCurrency(fare),
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
@@ -282,7 +276,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  DriverData.formatStatus(item['status'] ?? ''),
+                  _formatStatus(item['status'] ?? ''),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -297,5 +291,10 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
         ],
       ),
     );
+  }
+
+  String _formatStatus(String status) {
+    if (status.isEmpty) return status;
+    return status[0].toUpperCase() + status.substring(1);
   }
 }

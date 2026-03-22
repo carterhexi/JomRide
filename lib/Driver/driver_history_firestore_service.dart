@@ -29,22 +29,4 @@ class DriverHistoryFirestoreService {
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
-
-  static Future<void> seedHistoryIfEmpty() async {
-    final snapshot = await historyRef.limit(1).get();
-    if (snapshot.docs.isNotEmpty) return;
-
-    await historyRef.add({
-      'driverId': 'driver_001',
-      'customerName': 'Sample Passenger',
-      'pickup': 'Sample Pickup',
-      'dropoff': 'Sample Drop-off',
-      'duration': '10 min',
-      'fare': 18.0,
-      'phone': '+60120000000',
-      'status': 'completed',
-      'date': 'Yesterday',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-  }
 }

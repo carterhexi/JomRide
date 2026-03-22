@@ -1,5 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'driver_data.dart';
+import 'driver_service.dart';
 
 class DriverIncomePage extends StatefulWidget {
   const DriverIncomePage({super.key});
@@ -13,64 +14,157 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final current = DriverData.incomeBreakdown[selectedTab]!;
+    final uid = DriverService.currentUid;
+
+    if (uid == null) {
+      return const Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Text('No logged in driver'),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 20),
-              const Text(
-                'Income Overview',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildTabSelector(),
-              const SizedBox(height: 20),
-              const Text(
-                'Earnings Overview',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _buildSummaryGrid(current),
-              const SizedBox(height: 24),
-              Text(
-                '$selectedTab Breakdown',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ...List.generate(
-                (current['list'] as List).length,
-                (index) {
-                  final item = current['list'][index];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _buildIncomeItem(
-                      item['label'],
-                      item['amount'],
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
+        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: DriverService.driverStream(uid),
+          builder: (context, driverSnapshot) {
+            final driverData = driverSnapshot.data?.data() ?? {};
+            final totalEarnings =
+                (driverData['totalEarnings'] as num?)?.toDouble() ?? 0.0;
+            final totalTrips =
+                (driverData['totalTrips'] as num?)?.toInt() ?? 0;
+
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('driver_trip_history')
+                  .where('driverId', isEqualTo: uid)
+                  .where('status', isEqualTo: 'completed')
+                  .snapshots(),
+              builder: (context, historySnapshot) {
+                final docs = historySnapshot.data?.docs ?? [];
+                final breakdown = _buildBreakdown(docs, selectedTab);
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHeader(),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Income Overview',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _buildTabSelector(),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Earnings Overview',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildSummaryGrid(
+                        totalEarnings: totalEarnings,
+                        totalTrips: totalTrips,
+                        totalIncentives: 'RM 0',
+                        cancellationRate: '0%',
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        '$selectedTab Breakdown',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (breakdown.isEmpty)
+                        _buildEmptyBreakdown()
+                      else
+                        ...breakdown.map(
+                          (item) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _buildIncomeItem(
+                              item['label']!,
+                              item['amount']!,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
         ),
       ),
     );
+  }
+
+  List<Map<String, String>> _buildBreakdown(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    String tab,
+  ) {
+    final Map<String, double> grouped = {};
+
+    for (final doc in docs) {
+      final data = doc.data();
+      final fare = (data['fare'] as num?)?.toDouble() ?? 0.0;
+      final timestamp = data['createdAt'];
+
+      if (timestamp is! Timestamp) continue;
+
+      final date = timestamp.toDate();
+      String key;
+
+      if (tab == 'Daily') {
+        key = '${date.year}-${date.month}-${date.day}';
+      } else if (tab == 'Weekly') {
+        final firstDayOfYear = DateTime(date.year, 1, 1);
+        final weekNumber =
+            ((date.difference(firstDayOfYear).inDays) / 7).floor() + 1;
+        key = 'Week $weekNumber';
+      } else {
+        const monthNames = [
+          '',
+          'January',
+          'February',
+          'March',
+          'April',
+          'May',
+          'June',
+          'July',
+          'August',
+          'September',
+          'October',
+          'November',
+          'December',
+        ];
+        key = monthNames[date.month];
+      }
+
+      grouped[key] = (grouped[key] ?? 0.0) + fare;
+    }
+
+    final result = grouped.entries.map((entry) {
+      return {
+        'label': entry.key,
+        'amount': DriverService.formatCurrency(entry.value),
+      };
+    }).toList();
+
+    result.sort((a, b) => a['label']!.compareTo(b['label']!));
+    return result;
   }
 
   Widget _buildHeader() {
@@ -131,7 +225,12 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     );
   }
 
-  Widget _buildSummaryGrid(Map<String, dynamic> current) {
+  Widget _buildSummaryGrid({
+    required double totalEarnings,
+    required int totalTrips,
+    required String totalIncentives,
+    required String cancellationRate,
+  }) {
     return Column(
       children: [
         Row(
@@ -139,14 +238,14 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
             Expanded(
               child: _buildSummaryCard(
                 'Total Earnings',
-                DriverData.formatCurrency(DriverData.totalEarnings),
+                DriverService.formatCurrency(totalEarnings),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildSummaryCard(
                 'Number of Trips',
-                '${DriverData.totalTrips}',
+                '$totalTrips',
               ),
             ),
           ],
@@ -157,14 +256,14 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
             Expanded(
               child: _buildSummaryCard(
                 'Cancellation Rate',
-                current['cancellationRate'],
+                cancellationRate,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildSummaryCard(
                 'Total Incentives',
-                current['totalIncentives'],
+                totalIncentives,
               ),
             ),
           ],
@@ -243,6 +342,26 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyBreakdown() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Center(
+        child: Text(
+          'No completed trip data',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }

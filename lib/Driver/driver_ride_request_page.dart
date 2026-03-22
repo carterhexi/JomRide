@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'driver_data.dart';
+import 'driver_active_trip_service.dart';
 import 'driver_firestore_service.dart';
 import 'driver_history_firestore_service.dart';
+import 'driver_service.dart';
 import 'driver_trip_page.dart';
 
 class DriverRideRequestPage extends StatelessWidget {
@@ -32,13 +33,6 @@ class DriverRideRequestPage extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
-                    BoxShadow(
-                      blurRadius: 8,
-                      color: Colors.black12,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,18 +55,17 @@ class DriverRideRequestPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     _buildInfoRow(
                       'Fare',
-                      DriverData.formatCurrency(fare),
+                      DriverService.formatCurrency(fare),
                     ),
                     const SizedBox(height: 24),
                     Row(
                       children: [
                         Expanded(
                           child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                            ),
                             onPressed: () async {
-                              DriverData.acceptRequest(request);
+                              await DriverActiveTripService.createActiveTrip(
+                                request,
+                              );
 
                               if (docId != null) {
                                 await DriverFirestoreService.deletePendingRequest(
@@ -95,9 +88,6 @@ class DriverRideRequestPage extends StatelessWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                            ),
                             onPressed: () async {
                               await DriverHistoryFirestoreService.addHistory(
                                 data: request,
@@ -140,16 +130,10 @@ class DriverRideRequestPage extends StatelessWidget {
           child: Text(
             'JomRide',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
           ),
         ),
-        const CircleAvatar(
-          radius: 22,
-          child: Icon(Icons.person),
-        ),
+        const CircleAvatar(child: Icon(Icons.person)),
       ],
     );
   }
@@ -165,21 +149,9 @@ class DriverRideRequestPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Colors.black54,
-            ),
-          ),
+          Text(title, style: const TextStyle(fontSize: 13)),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
     );

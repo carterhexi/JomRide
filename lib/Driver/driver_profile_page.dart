@@ -1,130 +1,155 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'driver_data.dart';
 import 'driver_history_page.dart';
+import 'driver_service.dart';
 
-class DriverProfilePage extends StatefulWidget {
+class DriverProfilePage extends StatelessWidget {
   const DriverProfilePage({super.key});
 
   @override
-  State<DriverProfilePage> createState() => _DriverProfilePageState();
-}
-
-class _DriverProfilePageState extends State<DriverProfilePage> {
-  @override
   Widget build(BuildContext context) {
+    final uid = DriverService.currentUid;
+
+    if (uid == null) {
+      return const Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Text('No logged in driver'),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              _buildHeader(context),
-              const SizedBox(height: 24),
-              const CircleAvatar(
-                radius: 42,
-                child: Icon(Icons.person, size: 42),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Ahmad',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Rating: 4.9 ★',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: Colors.black54,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Total Rides: ${DriverData.totalTrips}',
-                style: const TextStyle(
-                  fontSize: 15,
-                  color: Colors.black54,
-                ),
-              ),
-              const SizedBox(height: 24),
-              _buildSectionCard(
-                title: 'Vehicle Information',
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Vehicle: Perodua Bezza'),
-                    SizedBox(height: 8),
-                    Text('Plate Number: VCD 1234'),
-                    SizedBox(height: 8),
-                    Text('Color: Silver'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildSectionCard(
-                title: 'Working Preferences',
-                child: Column(
-                  children: [
-                    _buildInfoRow('Working Area', 'Kuala Lumpur'),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: DriverService.driverStream(uid),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final data = snapshot.data?.data() ?? {};
+
+            final name = data['name'] ?? 'Ahmad';
+            final rating = (data['rating'] as num?)?.toDouble() ?? 4.9;
+            final vehicle = data['vehicle'] ?? 'Perodua Bezza';
+            final plateNumber = data['plateNumber'] ?? 'VCD 1234';
+            final color = data['color'] ?? 'Silver';
+            final workingArea = data['workingArea'] ?? 'Kuala Lumpur';
+            final isOnline = data['isOnline'] as bool? ?? true;
+            final totalTrips = (data['totalTrips'] as num?)?.toInt() ?? 0;
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: 24),
+                  const CircleAvatar(
+                    radius: 42,
+                    child: Icon(Icons.person, size: 42),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Rating: ${rating.toStringAsFixed(1)} ★',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: Colors.black54,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Total Rides: $totalTrips',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: Colors.black54,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  _buildSectionCard(
+                    title: 'Vehicle Information',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Working Status',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Switch(
-                          value: DriverData.isOnline,
-                          onChanged: (value) {
-                            setState(() {
-                              DriverData.isOnline = value;
-                            });
-                          },
+                        Text('Vehicle: $vehicle'),
+                        const SizedBox(height: 8),
+                        Text('Plate Number: $plateNumber'),
+                        const SizedBox(height: 8),
+                        Text('Color: $color'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildSectionCard(
+                    title: 'Working Preferences',
+                    child: Column(
+                      children: [
+                        _buildInfoRow('Working Area', workingArea),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Working Status',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Switch(
+                              value: isOnline,
+                              onChanged: (value) async {
+                                await DriverService.updateWorkingStatus(
+                                  uid: uid,
+                                  isOnline: value,
+                                );
+                              },
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildClickableSection(
-                context,
-                title: 'Documents',
-                subtitle: 'Driver license, insurance, permits',
-              ),
-              const SizedBox(height: 16),
-              _buildClickableSection(
-                context,
-                title: 'Safety Settings',
-                subtitle: 'Emergency support and account safety',
-              ),
-              const SizedBox(height: 16),
-              _buildClickableSection(
-                context,
-                title: 'Trip History',
-                subtitle: 'View completed and cancelled trips',
-                onTap: () async {
-                  await Navigator.push(
+                  ),
+                  const SizedBox(height: 16),
+                  _buildClickableSection(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const DriverHistoryPage(),
-                    ),
-                  );
-
-                  if (mounted) {
-                    setState(() {});
-                  }
-                },
+                    title: 'Documents',
+                    subtitle: 'Driver license, insurance, permits',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildClickableSection(
+                    context,
+                    title: 'Safety Settings',
+                    subtitle: 'Emergency support and account safety',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildClickableSection(
+                    context,
+                    title: 'Trip History',
+                    subtitle: 'View completed and cancelled trips',
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const DriverHistoryPage(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

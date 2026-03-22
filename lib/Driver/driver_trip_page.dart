@@ -1,64 +1,103 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'driver_data.dart';
-import 'driver_history_page.dart';
+import 'driver_active_trip_service.dart';
 import 'driver_history_firestore_service.dart';
+import 'driver_history_page.dart';
+import 'driver_service.dart';
 
 class DriverTripPage extends StatelessWidget {
   const DriverTripPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final trip = DriverData.activeTrip;
+    final uid = DriverService.currentUid;
 
-    if (trip == null) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFF5F5F5),
+    if (uid == null) {
+      return const Scaffold(
         body: SafeArea(
           child: Center(
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('No Active Trip - Go Back'),
-            ),
+            child: Text('No logged in driver'),
           ),
         ),
       );
     }
 
-    final fare = (trip['fare'] as num).toDouble();
-
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              _buildHeader(context),
-              const SizedBox(height: 20),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      _buildRouteCard(
-                        trip['pickup'],
-                        trip['dropoff'],
-                        DriverData.formatCurrency(fare),
-                      ),
-                      const SizedBox(height: 16),
-                      _buildMapPlaceholder(),
-                      const SizedBox(height: 16),
-                      _buildCustomerCard(
-                        trip['customerName'],
-                        trip['phone'],
-                      ),
-                      const SizedBox(height: 16),
-                      _buildActionButtons(context),
-                    ],
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: DriverActiveTripService.activeTripStream(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasError) {
+              return const Center(
+                child: Text(
+                  'Failed to load active trip',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
+              );
+            }
+
+            final docs = snapshot.data?.docs ?? [];
+
+            if (docs.isEmpty) {
+              return Center(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('No Active Trip - Go Back'),
+                ),
+              );
+            }
+
+            final trip = {
+              ...docs.first.data(),
+              'docId': docs.first.id,
+            };
+
+            final fare = (trip['fare'] as num?)?.toDouble() ?? 0.0;
+
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: 20),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          _buildRouteCard(
+                            trip['pickup'] ?? '',
+                            trip['dropoff'] ?? '',
+                            DriverService.formatCurrency(fare),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildMapPlaceholder(),
+                          const SizedBox(height: 16),
+                          _buildCustomerCard(
+                            trip['customerName'] ?? '',
+                            trip['phone'] ?? '',
+                          ),
+                          const SizedBox(height: 16),
+                          _buildActionButtons(
+                            context: context,
+                            trip: trip,
+                            uid: uid,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -201,7 +240,11 @@ class DriverTripPage extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButtons(BuildContext context) {
+  Widget _buildActionButtons({
+    required BuildContext context,
+    required Map<String, dynamic> trip,
+    required String uid,
+  }) {
     return Column(
       children: [
         Row(
@@ -247,14 +290,20 @@ class DriverTripPage extends StatelessWidget {
               minimumSize: const Size.fromHeight(54),
             ),
             onPressed: () async {
-              if (DriverData.activeTrip != null) {
-                await DriverHistoryFirestoreService.addHistory(
-                  data: DriverData.activeTrip!,
-                  status: 'completed',
-                );
-              }
+              await DriverHistoryFirestoreService.addHistory(
+                data: trip,
+                status: 'completed',
+              );
 
-              DriverData.completeActiveTrip();
+              await DriverService.incrementDriverStats(
+                uid: uid,
+                fare: (trip['fare'] as num?)?.toDouble() ?? 0.0,
+              );
+
+              final docId = trip['docId'];
+              if (docId != null) {
+                await DriverActiveTripService.deleteActiveTrip(docId);
+              }
 
               if (context.mounted) {
                 Navigator.pushReplacement(
