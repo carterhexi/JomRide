@@ -67,7 +67,8 @@ flutter:
   assets:
       - assets/images/JomRideLogo.png
       - assets/images/CustomerProfilePic.png
-      - assets/images/map_placeholder.png
+      - assets/images/MapPicture.png
+      - assets/images/DriverPicture.png
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see

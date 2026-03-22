@@ -22,8 +22,12 @@ class _BookRidesPageState extends State<BookRidesPage> {
 
   @override
   void dispose() {
-    _pickupCtrl.dispose();
-    _destCtrl.dispose();
+    _pickupCtrl
+      ..removeListener(() {})
+      ..dispose();
+    _destCtrl
+      ..removeListener(() {})
+      ..dispose();
     super.dispose();
   }
 
@@ -66,7 +70,7 @@ class _BookRidesPageState extends State<BookRidesPage> {
                 children: [
                   const _LogoImage(),
                   const Spacer(),
-                  // Profile (no border)
+                  // Profile (exception: rounded allowed)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: Image.asset(
@@ -79,7 +83,8 @@ class _BookRidesPageState extends State<BookRidesPage> {
                 ],
               ),
 
-              const SizedBox(height: 16),
+              // ===== Divider under the top bar =====
+              const _TopDivider(),
 
               // Title
               const Text(
@@ -192,6 +197,26 @@ class _BookRidesPageState extends State<BookRidesPage> {
   }
 }
 
+/// Divider under top bar
+class _TopDivider extends StatelessWidget {
+  const _TopDivider();
+
+  static const double _stroke = 3.0;
+  static const _ink = Colors.black;
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(top: 8, bottom: 12),
+      child: Divider(
+        height: 0,
+        thickness: _stroke,
+        color: _ink,
+      ),
+    );
+  }
+}
+
 /// Top-left logo image (no border)
 class _LogoImage extends StatelessWidget {
   const _LogoImage();
@@ -200,7 +225,10 @@ class _LogoImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 53, // adjust 48–60 to taste
-      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
+      child: Image.asset(
+        'assets/images/JomRideLogo.png',
+        fit: BoxFit.contain,
+      ),
     );
   }
 }
@@ -310,8 +338,8 @@ class _OutlinedPillButton extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      shape: StadiumBorder(
-        side: const BorderSide(width: _stroke, color: _ink),
+      shape: const StadiumBorder(
+        side: BorderSide(width: _stroke, color: _ink),
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),

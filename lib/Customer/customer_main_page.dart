@@ -22,7 +22,7 @@ class CustomerMainPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar: logo + profile picture (no border)
+              // Top bar: logo + profile picture (exception: profile can be rounded)
               Row(
                 children: [
                   const _LogoBadge(),
@@ -31,9 +31,7 @@ class CustomerMainPage extends StatelessWidget {
                     height: 48,
                     width: 48,
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                        8,
-                      ), // keep rounded corners
+                      borderRadius: BorderRadius.circular(8),
                       child: Image.asset(
                         'assets/images/CustomerProfilePic.png',
                         fit: BoxFit.cover,
@@ -43,7 +41,8 @@ class CustomerMainPage extends StatelessWidget {
                 ],
               ),
 
-              const SizedBox(height: 12),
+              // ===== Divider under the top bar =====
+              const _TopDivider(),
 
               // Greeting
               Text(
@@ -166,9 +165,27 @@ class CustomerMainPage extends StatelessWidget {
   }
 }
 
-/// “Jom Ride” outlined badge to match your style
-/// JomRide logo image badge
-/// JomRide logo (no border)
+/// Thin horizontal divider under the top bar
+class _TopDivider extends StatelessWidget {
+  const _TopDivider();
+
+  static const double _stroke = 3.0;
+  static const _ink = Colors.black;
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(top: 8, bottom: 12),
+      child: Divider(
+        height: 0,
+        thickness: _stroke,
+        color: _ink,
+      ),
+    );
+  }
+}
+
+/// JomRide logo (plain image, no border)
 class _LogoBadge extends StatelessWidget {
   const _LogoBadge();
 
@@ -176,7 +193,10 @@ class _LogoBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 53,
-      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
+      child: Image.asset(
+        'assets/images/JomRideLogo.png',
+        fit: BoxFit.contain,
+      ),
     );
   }
 }
@@ -194,12 +214,15 @@ class ActionTile extends StatelessWidget {
     required this.onTap,
   });
 
+  static const double _stroke = 3.0;
+  static const _ink = Colors.black;
+
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(width: 3, color: Colors.black),
+        side: const BorderSide(width: _stroke, color: _ink),
         borderRadius: BorderRadius.circular(20),
       ),
       child: InkWell(
@@ -210,7 +233,7 @@ class ActionTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 56, color: Colors.black),
+              Icon(icon, size: 56, color: _ink),
               const SizedBox(height: 8),
               Text(
                 label,
@@ -219,7 +242,7 @@ class ActionTile extends StatelessWidget {
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
                   height: 1.15,
-                  color: Colors.black,
+                  color: _ink,
                 ),
               ),
             ],

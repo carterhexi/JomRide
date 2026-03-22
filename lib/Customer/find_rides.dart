@@ -1,6 +1,7 @@
 // lib/Customer/find_rides.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mae_assignment/Customer/found_driver.dart'; // update package path
 
 class FindRidesPage extends StatefulWidget {
   const FindRidesPage({
@@ -31,6 +32,7 @@ class _FindRidesPageState extends State<FindRidesPage> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (!mounted) return;
       setState(() => _dotCount = (_dotCount + 1) % 4);
     });
 
@@ -52,9 +54,18 @@ class _FindRidesPageState extends State<FindRidesPage> {
   }
 
   void _onConfirm() {
-    // TODO: proceed to "Driver Assigned" / next step when backend says so.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Confirm pressed (hook next flow here).')),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const FoundDriverPage(
+          driverName: 'Ali Mohammad',
+          carModel: 'Proton Axia',
+          rating: 5.0,
+          priceText: 'RM15',
+          traits: ['Friendly', 'Talkative'],
+          driverImageAsset: 'assets/images/DriverPicture.png',
+          // balanceText: 'RM1,000', // optional override
+        ),
+      ),
     );
   }
 
@@ -73,7 +84,7 @@ class _FindRidesPageState extends State<FindRidesPage> {
                 children: [
                   const _LogoImage(), // no border logo
                   const Spacer(),
-                  // Profile image (no border)
+                  // Profile image (exception: rounded allowed)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: Image.asset(
@@ -86,7 +97,8 @@ class _FindRidesPageState extends State<FindRidesPage> {
                 ],
               ),
 
-              const SizedBox(height: 16),
+              // ===== Divider under the top bar =====
+              const _TopDivider(),
 
               // Title: Finding Drivers...
               Text(
@@ -106,14 +118,14 @@ class _FindRidesPageState extends State<FindRidesPage> {
               ),
               const SizedBox(height: 12),
 
-              // Map placeholder card (outlined look)
+              // Map / image placeholder area (plain image, no border, no rounding)
               Expanded(
                 child: Center(
                   child: Image.asset(
                     'assets/images/MapPicture.png',
-                    width: 280,
-                    height: 220,
-                    fit: BoxFit.cover,
+                    width: 300,
+                    height: 290,
+                    fit: BoxFit.cover, // change to BoxFit.contain if you don't want any cropping
                   ),
                 ),
               ),
@@ -173,6 +185,26 @@ class _FindRidesPageState extends State<FindRidesPage> {
   }
 }
 
+/// Divider under top bar
+class _TopDivider extends StatelessWidget {
+  const _TopDivider();
+
+  static const double _stroke = 3.0;
+  static const _ink = Colors.black;
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(top: 8, bottom: 12),
+      child: Divider(
+        height: 0,
+        thickness: _stroke,
+        color: _ink,
+      ),
+    );
+  }
+}
+
 /// Top-left logo image (no border)
 class _LogoImage extends StatelessWidget {
   const _LogoImage();
@@ -181,7 +213,10 @@ class _LogoImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 53,
-      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
+      child: Image.asset(
+        'assets/images/JomRideLogo.png',
+        fit: BoxFit.contain,
+      ),
     );
   }
 }
@@ -201,8 +236,8 @@ class _OutlinedPillButton extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      shape: StadiumBorder(
-        side: const BorderSide(width: _stroke, color: _ink),
+      shape: const StadiumBorder(
+        side: BorderSide(width: _stroke, color: _ink),
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),
