@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'driver_data.dart';
 import 'driver_history_page.dart';
+import 'driver_history_firestore_service.dart';
 
 class DriverTripPage extends StatelessWidget {
   const DriverTripPage({super.key});
@@ -245,15 +246,24 @@ class DriverTripPage extends StatelessWidget {
             style: ElevatedButton.styleFrom(
               minimumSize: const Size.fromHeight(54),
             ),
-            onPressed: () {
+            onPressed: () async {
+              if (DriverData.activeTrip != null) {
+                await DriverHistoryFirestoreService.addHistory(
+                  data: DriverData.activeTrip!,
+                  status: 'completed',
+                );
+              }
+
               DriverData.completeActiveTrip();
 
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const DriverHistoryPage(),
-                ),
-              );
+              if (context.mounted) {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DriverHistoryPage(),
+                  ),
+                );
+              }
             },
             child: const Text('Complete Trip'),
           ),

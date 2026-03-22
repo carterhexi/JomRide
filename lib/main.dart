@@ -1,9 +1,16 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'firebase_options.dart';
 import 'Customer/customer_main_page.dart';
 import 'Driver/driver_main_page.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
   runApp(const MyApp());
 }
 
@@ -18,20 +25,28 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.black),
         useMaterial3: true,
-        // Global thick, rounded outline for all text fields
         inputDecorationTheme: InputDecorationTheme(
           labelStyle: const TextStyle(
             color: Colors.black,
             fontWeight: FontWeight.w600,
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: const BorderSide(color: Colors.black, width: 3),
+            borderSide: const BorderSide(
+              color: Colors.black,
+              width: 3,
+            ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: const BorderSide(color: Colors.black, width: 3.2),
+            borderSide: const BorderSide(
+              color: Colors.black,
+              width: 3.2,
+            ),
           ),
         ),
       ),
@@ -62,22 +77,32 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _onSignIn() async {
     if (!_formKey.currentState!.validate()) return;
+
     setState(() => _busy = true);
+
     try {
-      // TODO: Replace with Firebase Auth sign-in.
+      // TODO: Replace with Firebase Auth sign-in later.
       await Future.delayed(const Duration(milliseconds: 600));
+
       if (!mounted) return;
+
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const CustomerMainPage()),
+        MaterialPageRoute(
+          builder: (_) => const CustomerMainPage(),
+        ),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
   void _goToDriverDemo() {
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const DriverMainPage()),
+      MaterialPageRoute(
+        builder: (_) => const DriverMainPage(),
+      ),
     );
   }
 
@@ -90,22 +115,22 @@ class _LoginPageState extends State<LoginPage> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 24,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Bigger logo
                 SizedBox(
-                  height: 96, // adjust 80–120 as you like
+                  height: 96,
                   child: Image.asset(
-                    'assets/images/JomRideLogo.png', // ensure pubspec.yaml path matches
+                    'assets/images/JomRideLogo.png',
                     fit: BoxFit.contain,
                   ),
                 ),
-
                 const SizedBox(height: 24),
-
                 const Text(
                   "Log in",
                   textAlign: TextAlign.center,
@@ -115,68 +140,71 @@ class _LoginPageState extends State<LoginPage> {
                     color: ink,
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
-                // Form (fields narrower than the button)
                 Form(
                   key: _formKey,
                   child: Column(
                     children: [
-                      // E-mail — label inside top-left
                       Center(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 280), // field width
+                          constraints: const BoxConstraints(maxWidth: 280),
                           child: TextFormField(
                             controller: _email,
                             keyboardType: TextInputType.emailAddress,
                             decoration: const InputDecoration(
                               labelText: 'E-mail',
-                              floatingLabelBehavior: FloatingLabelBehavior.always, // top-left inside box
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
                             ),
                             validator: (v) {
-                              if (v == null || v.trim().isEmpty) return 'Required';
-                              if (!v.contains('@')) return 'Invalid email';
+                              if (v == null || v.trim().isEmpty) {
+                                return 'Required';
+                              }
+                              if (!v.contains('@')) {
+                                return 'Invalid email';
+                              }
                               return null;
                             },
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 16),
-
-                      // Password — label inside top-left
                       Center(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 280), // field width
+                          constraints: const BoxConstraints(maxWidth: 280),
                           child: TextFormField(
                             controller: _password,
                             obscureText: true,
                             decoration: const InputDecoration(
                               labelText: 'Password',
-                              floatingLabelBehavior: FloatingLabelBehavior.always, // top-left inside box
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
                             ),
                             validator: (v) {
-                              if (v == null || v.isEmpty) return 'Required';
-                              if (v.length < 6) return 'Min 6 characters';
+                              if (v == null || v.isEmpty) {
+                                return 'Required';
+                              }
+                              if (v.length < 6) {
+                                return 'Min 6 characters';
+                              }
                               return null;
                             },
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 28),
-
-                      // Sign In button — wider than fields
                       Center(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 320), // button width (> 280)
+                          constraints: const BoxConstraints(maxWidth: 320),
                           child: SizedBox(
                             height: 56,
                             width: double.infinity,
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: ink, width: 3),
+                                side: const BorderSide(
+                                  color: ink,
+                                  width: 3,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(28),
                                 ),
@@ -188,17 +216,22 @@ class _LoginPageState extends State<LoginPage> {
                                   ? const SizedBox(
                                       height: 20,
                                       width: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: ink,
+                                      ),
                                     )
                                   : const Text(
                                       "Sign In",
-                                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                             ),
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 12),
                       TextButton(
                         onPressed: _goToDriverDemo,

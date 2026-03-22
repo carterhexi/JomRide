@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'driver_data.dart';
+import 'driver_firestore_service.dart';
+import 'driver_history_firestore_service.dart';
 import 'driver_trip_page.dart';
 
 class DriverRideRequestPage extends StatelessWidget {
@@ -13,6 +15,7 @@ class DriverRideRequestPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fare = (request['fare'] as num).toDouble();
+    final String? docId = request['docId'];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -68,15 +71,23 @@ class DriverRideRequestPage extends StatelessWidget {
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size.fromHeight(52),
                             ),
-                            onPressed: () {
+                            onPressed: () async {
                               DriverData.acceptRequest(request);
 
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const DriverTripPage(),
-                                ),
-                              );
+                              if (docId != null) {
+                                await DriverFirestoreService.deletePendingRequest(
+                                  docId,
+                                );
+                              }
+
+                              if (context.mounted) {
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const DriverTripPage(),
+                                  ),
+                                );
+                              }
                             },
                             child: const Text('Accept'),
                           ),
@@ -87,9 +98,21 @@ class DriverRideRequestPage extends StatelessWidget {
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size.fromHeight(52),
                             ),
-                            onPressed: () {
-                              DriverData.rejectRequest(request);
-                              Navigator.pop(context);
+                            onPressed: () async {
+                              await DriverHistoryFirestoreService.addHistory(
+                                data: request,
+                                status: 'cancelled',
+                              );
+
+                              if (docId != null) {
+                                await DriverFirestoreService.deletePendingRequest(
+                                  docId,
+                                );
+                              }
+
+                              if (context.mounted) {
+                                Navigator.pop(context);
+                              }
                             },
                             child: const Text('Reject'),
                           ),

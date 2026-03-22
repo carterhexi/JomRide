@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'driver_data.dart';
+import 'driver_firestore_service.dart';
 import 'driver_ride_request_page.dart';
 
 class DriverHomePage extends StatefulWidget {
@@ -11,9 +13,13 @@ class DriverHomePage extends StatefulWidget {
 
 class _DriverHomePageState extends State<DriverHomePage> {
   @override
-  Widget build(BuildContext context) {
-    final requests = DriverData.pendingRequests;
+  void initState() {
+    super.initState();
+    DriverFirestoreService.seedPendingRequestsIfEmpty();
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
@@ -34,58 +40,88 @@ class _DriverHomePageState extends State<DriverHomePage> {
               const SizedBox(height: 16),
               _buildSummaryCards(),
               const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'New Ride Request',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    '${requests.length} request(s)',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.black54,
-                    ),
-                  ),
-                ],
+              const Text(
+                'New Ride Request',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 12),
-              if (requests.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: const [
-                      BoxShadow(
-                        blurRadius: 8,
-                        color: Colors.black12,
-                        offset: Offset(0, 3),
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: DriverFirestoreService.pendingRequestsStream(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(),
                       ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'No pending ride requests',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                    );
+                  }
+
+                  if (snapshot.hasError) {
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
                       ),
-                    ),
-                  ),
-                )
-              else
-                ...requests.map(
-                  (request) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _buildRequestCard(context, request),
-                  ),
-                ),
+                      child: const Text(
+                        'Failed to load pending requests',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    );
+                  }
+
+                  final docs = snapshot.data?.docs ?? [];
+
+                  if (docs.isEmpty) {
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: const [
+                          BoxShadow(
+                            blurRadius: 8,
+                            color: Colors.black12,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'No pending ride requests',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return Column(
+                    children: docs.map((doc) {
+                      final request = {
+                        ...doc.data(),
+                        'docId': doc.id,
+                      };
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _buildRequestCard(context, request),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -148,17 +184,13 @@ class _DriverHomePageState extends State<DriverHomePage> {
   ) {
     return InkWell(
       borderRadius: BorderRadius.circular(18),
-      onTap: () async {
-        await Navigator.push(
+      onTap: () {
+        Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => DriverRideRequestPage(request: request),
           ),
         );
-
-        if (mounted) {
-          setState(() {});
-        }
       },
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -185,7 +217,7 @@ class _DriverHomePageState extends State<DriverHomePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    request['customerName'],
+                    request['customerName'] ?? '',
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,

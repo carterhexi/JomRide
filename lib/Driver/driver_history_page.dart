@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'driver_data.dart';
+import 'driver_history_firestore_service.dart';
 
 class DriverHistoryPage extends StatefulWidget {
   const DriverHistoryPage({super.key});
@@ -12,14 +14,13 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
   String selectedFilter = 'All';
 
   @override
+  void initState() {
+    super.initState();
+    DriverHistoryFirestoreService.seedHistoryIfEmpty();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final allHistory = DriverData.history;
-
-    final filteredList = allHistory.where((item) {
-      if (selectedFilter == 'All') return true;
-      return item['status'] == selectedFilter.toLowerCase();
-    }).toList();
-
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
@@ -40,7 +41,58 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
               const SizedBox(height: 16),
               _buildFilterRow(),
               const SizedBox(height: 20),
-              ..._buildGroupedHistory(filteredList),
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: DriverHistoryFirestoreService.historyStream(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  }
+
+                  if (snapshot.hasError) {
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'Failed to load trip history',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  final docs = snapshot.data?.docs ?? [];
+
+                  final allHistory = docs.map((doc) {
+                    return {
+                      ...doc.data(),
+                      'docId': doc.id,
+                    };
+                  }).toList();
+
+                  final filteredList = allHistory.where((item) {
+                    if (selectedFilter == 'All') return true;
+                    return item['status'] == selectedFilter.toLowerCase();
+                  }).toList();
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: _buildGroupedHistory(filteredList),
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -116,7 +168,8 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
     final Map<String, List<Map<String, dynamic>>> grouped = {};
 
     for (final item in filteredList) {
-      grouped.putIfAbsent(item['date'], () => []).add(item);
+      final date = item['date'] ?? 'Unknown';
+      grouped.putIfAbsent(date, () => []).add(item);
     }
 
     final widgets = <Widget>[];
@@ -172,7 +225,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
 
   Widget _buildHistoryCard(Map<String, dynamic> item) {
     final isCompleted = item['status'] == 'completed';
-    final fare = (item['fare'] as num).toDouble();
+    final fare = (item['fare'] as num?)?.toDouble() ?? 0.0;
 
     return Container(
       width: double.infinity,
@@ -192,7 +245,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            item['customerName'],
+            item['customerName'] ?? '',
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
@@ -229,7 +282,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  DriverData.formatStatus(item['status']),
+                  DriverData.formatStatus(item['status'] ?? ''),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
