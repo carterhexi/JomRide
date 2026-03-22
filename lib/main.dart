@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'Customer/customer_main_page.dart';
+import 'Driver/driver_main_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +73,12 @@ class _LoginPageState extends State<LoginPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _goToDriverDemo() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const DriverMainPage()),
+    );
   }
 
   @override
@@ -193,6 +200,13 @@ class _LoginPageState extends State<LoginPage> {
                       ),
 
                       const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: _goToDriverDemo,
+                        child: const Text(
+                          "Continue as Driver (Demo)",
+                          style: TextStyle(fontSize: 14),
+                        ),
+                      ),
                     ],
                   ),
                 ),
