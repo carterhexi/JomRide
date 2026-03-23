@@ -65,17 +65,24 @@ class AdminDashboardPage extends StatelessWidget {
 
               // Stats grid from Firestore
               StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance.collection('drivers').snapshots(),
+                stream: FirebaseFirestore.instance
+                    .collection('drivers')
+                    .snapshots(),
                 builder: (context, driversSnap) {
                   final totalDrivers = driversSnap.data?.docs.length ?? 0;
-                  final onlineDrivers = driversSnap.data?.docs
+                  final onlineDrivers =
+                      driversSnap.data?.docs
                           .where((d) => (d.data() as Map)['isOnline'] == true)
                           .length ??
                       0;
-                  final pendingVerification = driversSnap.data?.docs
-                          .where((d) =>
-                              (d.data() as Map)['verificationStatus'] == 'pending' ||
-                              (d.data() as Map)['verificationStatus'] == null)
+                  final pendingVerification =
+                      driversSnap.data?.docs
+                          .where(
+                            (d) =>
+                                (d.data() as Map)['verificationStatus'] ==
+                                    'pending' ||
+                                (d.data() as Map)['verificationStatus'] == null,
+                          )
                           .length ??
                       0;
 
@@ -90,43 +97,69 @@ class AdminDashboardPage extends StatelessWidget {
                       double totalRevenue = 0;
                       for (final doc in tripsSnap.data?.docs ?? []) {
                         final data = doc.data() as Map<String, dynamic>;
-                        totalRevenue += (data['fare'] as num?)?.toDouble() ?? 0.0;
+                        totalRevenue +=
+                            (data['fare'] as num?)?.toDouble() ?? 0.0;
                       }
 
-                      return GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 1.4,
-                        children: [
-                          _StatCard(
-                            label: 'Total Drivers',
-                            value: '$totalDrivers',
-                            icon: Icons.directions_car,
-                            color: const Color(0xFF2563EB),
-                          ),
-                          _StatCard(
-                            label: 'Online Now',
-                            value: '$onlineDrivers',
-                            icon: Icons.circle,
-                            color: const Color(0xFF22C55E),
-                          ),
-                          _StatCard(
-                            label: 'Total Trips',
-                            value: '$totalTrips',
-                            icon: Icons.route,
-                            color: const Color(0xFF4F46E5),
-                          ),
-                          _StatCard(
-                            label: 'Pending Verify',
-                            value: '$pendingVerification',
-                            icon: Icons.pending_actions,
-                            color: const Color(0xFFF59E0B),
-                          ),
-                        ],
+                      // --- ADDED CUSTOMERS STREAM BUILDER ---
+                      return StreamBuilder<QuerySnapshot>(
+                        stream: FirebaseFirestore.instance
+                            .collection('users')
+                            .snapshots(),
+                        builder: (context, usersSnap) {
+                          final totalCustomers =
+                              usersSnap.data?.docs.length ?? 0;
+
+                          return GridView.count(
+                            crossAxisCount: 2,
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 1.4,
+                            children: [
+                              _StatCard(
+                                label: 'Total Drivers',
+                                value: '$totalDrivers',
+                                icon: Icons.directions_car,
+                                color: const Color(0xFF2563EB),
+                              ),
+                              _StatCard(
+                                label: 'Total Customers',
+                                value: '$totalCustomers',
+                                icon: Icons.people,
+                                color: const Color(0xFF8B5CF6), // Purple color
+                              ),
+                              _StatCard(
+                                label: 'Online Now',
+                                value: '$onlineDrivers',
+                                icon: Icons.circle,
+                                color: const Color(0xFF22C55E),
+                              ),
+                              _StatCard(
+                                label: 'Pending Verify',
+                                value: '$pendingVerification',
+                                icon: Icons.pending_actions,
+                                color: const Color(0xFFF59E0B),
+                              ),
+                              _StatCard(
+                                label: 'Total Trips',
+                                value: '$totalTrips',
+                                icon: Icons.route,
+                                color: const Color(0xFF4F46E5),
+                              ),
+                              _StatCard(
+                                label: 'Total Revenue',
+                                value:
+                                    'RM${totalRevenue.toStringAsFixed(0)}', // Showing revenue!
+                                icon: Icons.attach_money,
+                                color: const Color(0xFF0EA5E9), // Light Blue
+                              ),
+                            ],
+                          );
+                        },
                       );
+                      // -------------------------------------
                     },
                   );
                 },
@@ -164,7 +197,8 @@ class AdminDashboardPage extends StatelessWidget {
                       final fare = (d['fare'] as num?)?.toDouble() ?? 0.0;
                       final status = d['status'] ?? 'completed';
                       final from = d['pickupAddress'] ?? d['from'] ?? 'Unknown';
-                      final to = d['destinationAddress'] ?? d['to'] ?? 'Unknown';
+                      final to =
+                          d['destinationAddress'] ?? d['to'] ?? 'Unknown';
                       return _RecentTripCard(
                         from: from,
                         to: to,
@@ -289,10 +323,7 @@ class _StatCard extends StatelessWidget {
               ),
               Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.black54,
-                ),
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
             ],
           ),
@@ -341,7 +372,10 @@ class _RecentTripCard extends StatelessWidget {
               children: [
                 Text(
                   from,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -376,7 +410,9 @@ class _RecentTripCard extends StatelessWidget {
                   status,
                   style: TextStyle(
                     fontSize: 11,
-                    color: status == 'completed' ? const Color(0xFF22C55E) : Colors.orange,
+                    color: status == 'completed'
+                        ? const Color(0xFF22C55E)
+                        : Colors.orange,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -428,10 +464,7 @@ class _DriverStatusTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(
                   vehicle,
                   style: const TextStyle(color: Colors.black54, fontSize: 12),
@@ -445,7 +478,10 @@ class _DriverStatusTile extends StatelessWidget {
               const SizedBox(width: 2),
               Text(
                 rating.toStringAsFixed(1),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(width: 8),
               Container(

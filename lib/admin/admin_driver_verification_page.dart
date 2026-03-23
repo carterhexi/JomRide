@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'admin_main_page.dart';
+import 'admin_main_page.dart'; // Keep this if you use other things from it
 
 class AdminDriverVerificationPage extends StatefulWidget {
   const AdminDriverVerificationPage({super.key});
@@ -31,27 +31,40 @@ class _AdminDriverVerificationPageState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
-      appBar: AdminAppBar(
-        title: 'Driver Verification',
-        actions: [
-          TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white60,
-            labelStyle: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+      // --- FIXED APPBAR ---
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black, // Makes back button and title black
+        elevation: 1,
+        title: const Text(
+          'Driver Verification',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Container(
+            color: const Color(0xFF2563EB), // Blue background for the tabs
+            width: double.infinity,
+            child: TabBar(
+              controller: _tabController,
+              indicatorColor: Colors.white,
+              indicatorWeight: 3,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              labelStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+              tabs: const [
+                Tab(text: 'Pending'),
+                Tab(text: 'Approved'),
+                Tab(text: 'Rejected'),
+              ],
             ),
-            tabs: const [
-              Tab(text: 'Pending'),
-              Tab(text: 'Approved'),
-              Tab(text: 'Rejected'),
-            ],
           ),
-        ],
+        ),
       ),
+      // --------------------
       body: TabBarView(
         controller: _tabController,
         children: const [
@@ -71,8 +84,6 @@ class _DriverVerificationList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // We use a single StreamBuilder and filter the results in memory.
-    // This entirely prevents the "setState during build" error caused by nested streams.
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('drivers').snapshots(),
       builder: (context, snap) {
@@ -86,14 +97,12 @@ class _DriverVerificationList extends StatelessWidget {
 
         final allDocs = snap.data?.docs ?? [];
 
-        // Filter the documents based on the current tab
         final filteredDocs = allDocs.where((doc) {
           final status = doc.data()['verificationStatus'];
 
           if (filter == 'approved') return status == 'approved';
           if (filter == 'rejected') return status == 'rejected';
 
-          // Default to 'pending' if the status is null or explicitly 'pending'
           return status == null || status == 'pending';
         }).toList();
 
@@ -203,7 +212,6 @@ class _DriverVerificationCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Header Info
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
             child: Row(
@@ -249,7 +257,6 @@ class _DriverVerificationCard extends StatelessWidget {
 
           const Divider(height: 1),
 
-          // Vehicle Info
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -265,7 +272,6 @@ class _DriverVerificationCard extends StatelessWidget {
             ),
           ),
 
-          // Documents
           if (docs.isNotEmpty) ...[
             const Divider(height: 1),
             Padding(
@@ -301,7 +307,6 @@ class _DriverVerificationCard extends StatelessWidget {
             ),
           ],
 
-          // Action buttons (Pending only)
           if (isPending) ...[
             const Divider(height: 1),
             Padding(
@@ -368,7 +373,6 @@ class _DriverVerificationCard extends StatelessWidget {
             ),
           ],
 
-          // Revoke Approval Button
           if (isApproved) ...[
             const Divider(height: 1),
             Padding(

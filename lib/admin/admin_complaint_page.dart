@@ -36,7 +36,9 @@ class _AdminComplaintPageState extends State<AdminComplaintPage>
       builder: (_) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           title: const Text('New Complaint Ticket'),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -65,7 +67,10 @@ class _AdminComplaintPageState extends State<AdminComplaintPage>
                     border: OutlineInputBorder(),
                   ),
                   items: const [
-                    DropdownMenuItem(value: 'customer', child: Text('Customer')),
+                    DropdownMenuItem(
+                      value: 'customer',
+                      child: Text('Customer'),
+                    ),
                     DropdownMenuItem(value: 'driver', child: Text('Driver')),
                   ],
                   onChanged: (v) => setS(() => selectedType = v!),
@@ -179,14 +184,28 @@ class _ComplaintList extends StatelessWidget {
       stream: FirebaseFirestore.instance
           .collection('complaints')
           .where('status', isEqualTo: status)
-          .orderBy('createdAt', descending: true)
           .snapshots(),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final docs = snap.data?.docs ?? [];
+        if (snap.hasError) {
+          return Center(child: Text('Error: ${snap.error}'));
+        }
+
+        var docs = snap.data?.docs ?? [];
+
+        // Sorting locally to prevent Firebase index errors
+        docs.sort((a, b) {
+          final aData = a.data();
+          final bData = b.data();
+          final aTime =
+              (aData['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+          final bTime =
+              (bData['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+          return bTime.compareTo(aTime);
+        });
 
         if (docs.isEmpty) {
           return Center(
@@ -205,8 +224,8 @@ class _ComplaintList extends StatelessWidget {
                   status == 'open'
                       ? 'No open complaints 🎉'
                       : status == 'in_progress'
-                          ? 'No complaints in progress.'
-                          : 'No resolved complaints yet.',
+                      ? 'No complaints in progress.'
+                      : 'No resolved complaints yet.',
                   style: const TextStyle(color: Colors.black45),
                 ),
               ],
@@ -232,11 +251,41 @@ class _ComplaintCard extends StatelessWidget {
 
   const _ComplaintCard({required this.doc});
 
-  Future<void> _updateStatus(BuildContext context, String newStatus) async {
-    await FirebaseFirestore.instance
-        .collection('complaints')
-        .doc(doc.id)
-        .update({'status': newStatus});
+  Future<void> _deleteComplaint(BuildContext context) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete Ticket'),
+        content: const Text(
+          'Are you sure you want to completely delete this complaint? This cannot be undone.',
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await FirebaseFirestore.instance
+          .collection('complaints')
+          .doc(doc.id)
+          .delete();
+      if (context.mounted) {
+        Navigator.pop(context); // Close the bottom sheet
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ticket deleted successfully')),
+        );
+      }
+    }
   }
 
   void _showDetailSheet(BuildContext context) {
@@ -284,7 +333,9 @@ class _ComplaintCard extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold),
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -298,7 +349,9 @@ class _ComplaintCard extends StatelessWidget {
                 const Text(
                   'Description',
                   style: TextStyle(
-                      fontWeight: FontWeight.w600, color: Colors.black54),
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black54,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(description, style: const TextStyle(fontSize: 14)),
@@ -306,7 +359,9 @@ class _ComplaintCard extends StatelessWidget {
                 const Text(
                   'Admin Response',
                   style: TextStyle(
-                      fontWeight: FontWeight.w600, color: Colors.black54),
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black54,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 TextField(
@@ -330,9 +385,9 @@ class _ComplaintCard extends StatelessWidget {
                                 .collection('complaints')
                                 .doc(doc.id)
                                 .update({
-                              'status': 'in_progress',
-                              'adminResponse': responseCtrl.text.trim(),
-                            });
+                                  'status': 'in_progress',
+                                  'adminResponse': responseCtrl.text.trim(),
+                                });
                             if (context.mounted) Navigator.pop(context);
                           },
                           child: const Text('Mark In Progress'),
@@ -346,10 +401,10 @@ class _ComplaintCard extends StatelessWidget {
                                 .collection('complaints')
                                 .doc(doc.id)
                                 .update({
-                              'status': 'resolved',
-                              'adminResponse': responseCtrl.text.trim(),
-                              'resolvedAt': FieldValue.serverTimestamp(),
-                            });
+                                  'status': 'resolved',
+                                  'adminResponse': responseCtrl.text.trim(),
+                                  'resolvedAt': FieldValue.serverTimestamp(),
+                                });
                             if (context.mounted) Navigator.pop(context);
                           },
                           child: const Text('Resolve'),
@@ -367,10 +422,10 @@ class _ComplaintCard extends StatelessWidget {
                             .collection('complaints')
                             .doc(doc.id)
                             .update({
-                          'status': 'resolved',
-                          'adminResponse': responseCtrl.text.trim(),
-                          'resolvedAt': FieldValue.serverTimestamp(),
-                        });
+                              'status': 'resolved',
+                              'adminResponse': responseCtrl.text.trim(),
+                              'resolvedAt': FieldValue.serverTimestamp(),
+                            });
                         if (context.mounted) Navigator.pop(context);
                       },
                       child: const Text('Mark as Resolved'),
@@ -385,16 +440,48 @@ class _ComplaintCard extends StatelessWidget {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.check_circle,
-                            color: Color(0xFF22C55E), size: 16),
+                        Icon(
+                          Icons.check_circle,
+                          color: Color(0xFF22C55E),
+                          size: 16,
+                        ),
                         SizedBox(width: 8),
-                        Text('This complaint has been resolved.',
-                            style: TextStyle(
-                                color: Color(0xFF22C55E),
-                                fontWeight: FontWeight.w600)),
+                        Text(
+                          'This complaint has been resolved.',
+                          style: TextStyle(
+                            color: Color(0xFF22C55E),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ],
                     ),
                   ),
+
+                // --- NEW DELETE BUTTON ---
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _deleteComplaint(context),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: Colors.red,
+                      size: 18,
+                    ),
+                    label: const Text(
+                      'Delete Ticket',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Colors.red),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+                // -------------------------
               ],
             ),
           ),
@@ -410,7 +497,6 @@ class _ComplaintCard extends StatelessWidget {
     final description = d['description'] ?? '';
     final priority = d['priority'] ?? 'medium';
     final reportedBy = d['reportedBy'] ?? 'unknown';
-    final status = d['status'] ?? 'open';
 
     return GestureDetector(
       onTap: () => _showDetailSheet(context),
@@ -461,9 +547,10 @@ class _ComplaintCard extends StatelessWidget {
                 const Text(
                   'Tap to manage →',
                   style: TextStyle(
-                      color: Color(0xFF2563EB),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500),
+                    color: Color(0xFF2563EB),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -499,7 +586,11 @@ class _PriorityBadge extends StatelessWidget {
       ),
       child: Text(
         '${priority[0].toUpperCase()}${priority.substring(1)} Priority',
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

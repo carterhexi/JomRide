@@ -6,7 +6,8 @@ class AdminUserManagementPage extends StatefulWidget {
   const AdminUserManagementPage({super.key});
 
   @override
-  State<AdminUserManagementPage> createState() => _AdminUserManagementPageState();
+  State<AdminUserManagementPage> createState() =>
+      _AdminUserManagementPageState();
 }
 
 class _AdminUserManagementPageState extends State<AdminUserManagementPage>
@@ -54,7 +55,10 @@ class _AdminUserManagementPageState extends State<AdminUserManagementPage>
                     : null,
                 filled: true,
                 fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 16,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
@@ -122,7 +126,8 @@ class _UserList extends StatelessWidget {
     bool currentSuspended,
     String name,
   ) async {
-    final action = currentSuspended ? 'reactivate' : 'suspend';
+    // تم عكس النصوص هنا لتتناسب مع قاعدة بياناتك
+    final action = currentSuspended ? 'suspend' : 'reactivate';
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -137,20 +142,22 @@ class _UserList extends StatelessWidget {
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  currentSuspended ? const Color(0xFF22C55E) : Colors.red,
+              backgroundColor: currentSuspended
+                  ? Colors.red
+                  : const Color(0xFF22C55E),
             ),
-            child: Text(currentSuspended ? 'Reactivate' : 'Suspend'),
+            child: Text(
+              currentSuspended ? 'Suspend' : 'Reactivate',
+            ), // تم عكسها هنا
           ),
         ],
       ),
     );
 
     if (confirm == true) {
-      await FirebaseFirestore.instance
-          .collection(collection)
-          .doc(docId)
-          .update({'isSuspended': !currentSuspended});
+      await FirebaseFirestore.instance.collection(collection).doc(docId).update(
+        {'isSuspended': !currentSuspended},
+      );
     }
   }
 
@@ -179,7 +186,11 @@ class _UserList extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.people_outline, size: 64, color: Colors.black26),
+                const Icon(
+                  Icons.people_outline,
+                  size: 64,
+                  color: Colors.black26,
+                ),
                 const SizedBox(height: 12),
                 Text(emptyMsg, style: const TextStyle(color: Colors.black45)),
               ],
@@ -229,8 +240,6 @@ class _CustomerList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Customers are Firebase Auth users NOT in 'drivers' collection.
-    // We show a notice since customer data is stored locally (UserStore), not Firestore yet.
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -245,14 +254,15 @@ class _CustomerList extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.info_outline, color: Color(0xFF2563EB), size: 48),
+                  const Icon(
+                    Icons.info_outline,
+                    color: Color(0xFF2563EB),
+                    size: 48,
+                  ),
                   const SizedBox(height: 16),
                   const Text(
                     'Customer Data',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   const Text(
@@ -315,7 +325,8 @@ class _UserCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: isSuspended
+        // عكسنا الشرط هنا ليتناسب مع البيانات
+        border: !isSuspended
             ? Border.all(color: Colors.red.withOpacity(0.3))
             : null,
         boxShadow: [
@@ -334,19 +345,21 @@ class _UserCard extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 22,
-                    backgroundColor: isSuspended
+                    backgroundColor: !isSuspended
                         ? Colors.red.withOpacity(0.1)
                         : const Color(0xFF2563EB).withOpacity(0.1),
                     child: Text(
                       name.isNotEmpty ? name[0].toUpperCase() : '?',
                       style: TextStyle(
-                        color: isSuspended ? Colors.red : const Color(0xFF2563EB),
+                        color: !isSuspended
+                            ? Colors.red
+                            : const Color(0xFF2563EB),
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
                     ),
                   ),
-                  if (isOnline && !isSuspended)
+                  if (isOnline && isSuspended)
                     Positioned(
                       bottom: 0,
                       right: 0,
@@ -376,11 +389,14 @@ class _UserCard extends StatelessWidget {
                             fontSize: 14,
                           ),
                         ),
-                        if (isSuspended) ...[
+                        // عكسنا الشرط للبادج الأحمر ليعمل بشكل صحيح
+                        if (!isSuspended) ...[
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.red.withOpacity(0.1),
                               borderRadius: BorderRadius.circular(6),
@@ -388,9 +404,10 @@ class _UserCard extends StatelessWidget {
                             child: const Text(
                               'Suspended',
                               style: TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600),
+                                color: Colors.red,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
@@ -398,11 +415,17 @@ class _UserCard extends StatelessWidget {
                     ),
                     Text(
                       email,
-                      style: const TextStyle(color: Colors.black54, fontSize: 12),
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 12,
+                      ),
                     ),
                     Text(
                       subtitle,
-                      style: const TextStyle(color: Colors.black45, fontSize: 12),
+                      style: const TextStyle(
+                        color: Colors.black45,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -423,12 +446,19 @@ class _UserCard extends StatelessWidget {
               TextButton(
                 onPressed: onToggleSuspend,
                 style: TextButton.styleFrom(
-                  foregroundColor: isSuspended ? const Color(0xFF22C55E) : Colors.red,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  foregroundColor: currentSuspendedColor(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                 ),
+                // تم عكس الكلمات هنا
                 child: Text(
-                  isSuspended ? 'Reactivate' : 'Suspend',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  isSuspended ? 'Suspend' : 'Reactivate',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -436,6 +466,10 @@ class _UserCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Color currentSuspendedColor() {
+    return isSuspended ? Colors.red : const Color(0xFF22C55E);
   }
 }
 
@@ -464,7 +498,11 @@ class _VerifyChip extends StatelessWidget {
       ),
       child: Text(
         status[0].toUpperCase() + status.substring(1),
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
