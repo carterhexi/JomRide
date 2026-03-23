@@ -13,10 +13,17 @@ class DriverHistoryPage extends StatefulWidget {
 class _DriverHistoryPageState extends State<DriverHistoryPage> {
   String selectedFilter = 'All';
 
+  static const primary = Color(0xFF2563EB);
+  static const secondary = Color(0xFF4F46E5);
+  static const dark = Color(0xFF334155);
+  static const success = Color(0xFF22C55E);
+  static const danger = Colors.red;
+  static const bg = Color(0xFFF5F7FB);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: bg,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -25,16 +32,20 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
             children: [
               _buildHeader(context),
               const SizedBox(height: 20),
+
               const Text(
                 'Trip History',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
+                  color: dark,
                 ),
               ),
               const SizedBox(height: 16),
+
               _buildFilterRow(),
               const SizedBox(height: 20),
+
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: DriverHistoryFirestoreService.historyStream(),
                 builder: (context, snapshot) {
@@ -42,27 +53,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
                     return const Center(
                       child: Padding(
                         padding: EdgeInsets.all(24),
-                        child: CircularProgressIndicator(),
-                      ),
-                    );
-                  }
-
-                  if (snapshot.hasError) {
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Center(
-                        child: Text(
-                          'Failed to load trip history: ${snapshot.error}',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: CircularProgressIndicator(color: primary),
                       ),
                     );
                   }
@@ -78,7 +69,9 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
 
                   final filteredList = allHistory.where((item) {
                     if (selectedFilter == 'All') return true;
-                    return (item['status'] ?? '').toString().toLowerCase() ==
+                    return (item['status'] ?? '')
+                            .toString()
+                            .toLowerCase() ==
                         selectedFilter.toLowerCase();
                   }).toList();
 
@@ -102,20 +95,13 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.arrow_back_ios_new),
         ),
-        const Expanded(
-          child: Text(
-            'JomRide',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-            ),
+        Expanded(
+          child: Image.asset(
+            'assets/images/JomRideLogo.png',
+            height: 28,
           ),
         ),
-        const CircleAvatar(
-          radius: 22,
-          child: Icon(Icons.person),
-        ),
+        const SizedBox(width: 48),
       ],
     );
   }
@@ -126,29 +112,27 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
     return Row(
       children: filters.map((filter) {
         final isSelected = selectedFilter == filter;
+
         return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  selectedFilter = filter;
-                });
-              },
-              child: Container(
-                height: 46,
-                decoration: BoxDecoration(
-                  color: isSelected ? Colors.black : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.black12),
-                ),
-                child: Center(
-                  child: Text(
-                    filter,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : Colors.black,
-                    ),
+          child: GestureDetector(
+            onTap: () {
+              setState(() {
+                selectedFilter = filter;
+              });
+            },
+            child: Container(
+              margin: const EdgeInsets.only(right: 8),
+              height: 44,
+              decoration: BoxDecoration(
+                color: isSelected ? primary : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Center(
+                child: Text(
+                  filter,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? Colors.white : dark,
                   ),
                 ),
               ),
@@ -159,10 +143,10 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
     );
   }
 
-  List<Widget> _buildGroupedHistory(List<Map<String, dynamic>> filteredList) {
+  List<Widget> _buildGroupedHistory(List<Map<String, dynamic>> list) {
     final Map<String, List<Map<String, dynamic>>> grouped = {};
 
-    for (final item in filteredList) {
+    for (final item in list) {
       final String date = _formatGroupDate(item['date'] ?? item['createdAt']);
       grouped.putIfAbsent(date, () => []).add(item);
     }
@@ -172,12 +156,13 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
     grouped.forEach((date, items) {
       widgets.add(
         Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: 10),
           child: Text(
             date,
             style: const TextStyle(
-              fontSize: 18,
+              fontSize: 17,
               fontWeight: FontWeight.bold,
+              color: dark,
             ),
           ),
         ),
@@ -187,112 +172,105 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
         widgets.add(
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: _buildHistoryCard(item),
+            child: _buildCard(item),
           ),
         );
       }
     });
 
     if (widgets.isEmpty) {
-      widgets.add(
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: const Center(
-            child: Text(
-              'No trip history found',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      );
+      widgets.add(_buildEmpty());
     }
 
     return widgets;
   }
 
-  Widget _buildHistoryCard(Map<String, dynamic> item) {
+  Widget _buildCard(Map<String, dynamic> item) {
     final isCompleted = item['status'] == 'completed';
     final fare = (item['fare'] as num?)?.toDouble() ?? 0.0;
-    final tripTime = _formatDetailDate(item['date'] ?? item['createdAt']);
+    final time = _formatDetailDate(item['date'] ?? item['createdAt']);
 
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
+            blurRadius: 10,
+            color: Color(0x10000000),
+            offset: Offset(0, 4),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            (item['customerName'] ?? '').toString(),
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [primary, secondary],
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(Icons.person, color: Colors.white),
+          ),
+
+          const SizedBox(width: 14),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item['customerName'] ?? '-',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: dark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${item['pickup']} → ${item['dropoff']}',
+                  style: const TextStyle(color: Colors.black54),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  time,
+                  style: const TextStyle(fontSize: 12, color: Colors.black45),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            '${item['pickup'] ?? '-'} → ${item['dropoff'] ?? '-'}',
-            style: const TextStyle(
-              fontSize: 14,
-              color: Colors.black54,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tripTime,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Colors.black45,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 DriverService.formatCurrency(fare),
                 style: const TextStyle(
-                  fontSize: 15,
                   fontWeight: FontWeight.bold,
+                  color: secondary,
                 ),
               ),
+              const SizedBox(height: 6),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: isCompleted
-                      ? Colors.green.shade50
-                      : Colors.red.shade50,
+                      ? success.withOpacity(0.15)
+                      : danger.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  _formatStatus((item['status'] ?? '').toString()),
+                  isCompleted ? 'Completed' : 'Cancelled',
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isCompleted
-                        ? Colors.green.shade700
-                        : Colors.red.shade700,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: isCompleted ? success : danger,
                   ),
                 ),
               ),
@@ -303,42 +281,45 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
     );
   }
 
-  String _formatStatus(String status) {
-    if (status.isEmpty) return status;
-    return status[0].toUpperCase() + status.substring(1);
+  Widget _buildEmpty() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: const Column(
+        children: [
+          Icon(Icons.inbox_outlined, size: 40, color: Color(0xFF94A3B8)),
+          SizedBox(height: 10),
+          Text(
+            'No trip history',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: dark,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String _formatGroupDate(dynamic value) {
-    final DateTime? dt = _toDateTime(value);
+    final dt = _toDateTime(value);
     if (dt == null) return 'Unknown';
-
     return '${dt.day}/${dt.month}/${dt.year}';
   }
 
   String _formatDetailDate(dynamic value) {
-    final DateTime? dt = _toDateTime(value);
+    final dt = _toDateTime(value);
     if (dt == null) return 'Unknown time';
-
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '${dt.day}/${dt.month}/${dt.year} $hour:$minute';
+    return '${dt.day}/${dt.month}/${dt.year} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
   }
 
   DateTime? _toDateTime(dynamic value) {
-    if (value == null) return null;
-
-    if (value is Timestamp) {
-      return value.toDate();
-    }
-
-    if (value is DateTime) {
-      return value;
-    }
-
-    if (value is String) {
-      return DateTime.tryParse(value);
-    }
-
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
     return null;
   }
 }

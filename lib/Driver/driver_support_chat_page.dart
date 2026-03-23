@@ -4,130 +4,93 @@ class DriverSupportChatPage extends StatefulWidget {
   const DriverSupportChatPage({super.key});
 
   @override
-  State<DriverSupportChatPage> createState() => _DriverSupportChatPageState();
+  State<DriverSupportChatPage> createState() =>
+      _DriverSupportChatPageState();
 }
 
-class _DriverSupportChatPageState extends State<DriverSupportChatPage> {
-  final TextEditingController _controller = TextEditingController();
-  final List<String> _messages = [];
+class _DriverSupportChatPageState
+    extends State<DriverSupportChatPage> {
+  final TextEditingController controller = TextEditingController();
+  final List<String> messages = [];
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  static const primary = Color(0xFF2563EB);
 
-  void _sendMessage() {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return;
+  void sendMessage() {
+    if (controller.text.trim().isEmpty) return;
 
     setState(() {
-      _messages.add(text);
-      _controller.clear();
+      messages.add(controller.text.trim());
+      controller.clear();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new,
-                      color: Color(0xFF334155),
-                    ),
-                  ),
-                  const Spacer(),
-                  const Text(
-                    'Support Chat',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF334155),
-                    ),
-                  ),
-                  const Spacer(),
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
-            Expanded(
-              child: _messages.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No messages yet',
-                        style: TextStyle(
-                          color: Colors.black54,
-                          fontSize: 16,
-                        ),
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) {
-                        return Align(
-                          alignment: Alignment.centerRight,
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Text(
-                              _messages[index],
-                              style: const TextStyle(color: Colors.white),
-                            ),
+      appBar: AppBar(
+        title: const Text('Support Chat'),
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
+        leading: BackButton(),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: messages.isEmpty
+                ? const Center(
+                    child: Text('No messages yet'),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: messages.length,
+                    itemBuilder: (_, i) {
+                      return Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: primary,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        );
-                      },
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      decoration: InputDecoration(
-                        hintText: 'Type your message...',
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
+                          child: Text(
+                            messages[i],
+                            style: const TextStyle(color: Colors.white),
+                          ),
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(18),
-                          borderSide: BorderSide.none,
-                        ),
+                      );
+                    },
+                  ),
+          ),
+
+          /// input
+          Container(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      hintText: 'Type message...',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: const Color(0xFF2563EB),
-                    child: IconButton(
-                      onPressed: _sendMessage,
-                      icon: const Icon(Icons.send, color: Colors.white),
-                    ),
+                ),
+                const SizedBox(width: 8),
+                CircleAvatar(
+                  backgroundColor: primary,
+                  child: IconButton(
+                    onPressed: sendMessage,
+                    icon: const Icon(Icons.send, color: Colors.white),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

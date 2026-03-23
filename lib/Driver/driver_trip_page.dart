@@ -6,14 +6,19 @@ import 'driver_active_trip_service.dart';
 import 'driver_history_firestore_service.dart';
 import 'driver_history_page.dart';
 import 'driver_service.dart';
-import 'driver_sos_page.dart';
-import 'driver_support_chat_page.dart';
 import 'driver_trip_customer_section.dart';
 import 'driver_trip_map_section.dart';
 import 'driver_trip_route_section.dart';
+import 'driver_sos_page.dart';
+import 'driver_support_chat_page.dart';
 
 class DriverTripPage extends StatelessWidget {
   const DriverTripPage({super.key});
+
+  static const primary = Color(0xFF2563EB);
+  static const secondary = Color(0xFF4F46E5);
+  static const dark = Color(0xFF334155);
+  static const bg = Color(0xFFF5F7FB);
 
   @override
   Widget build(BuildContext context) {
@@ -28,13 +33,15 @@ class DriverTripPage extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: bg,
       body: SafeArea(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: DriverActiveTripService.activeTripStream(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: CircularProgressIndicator(color: primary),
+              );
             }
 
             final docs = snapshot.data?.docs ?? [];
@@ -67,17 +74,9 @@ class DriverTripPage extends StatelessWidget {
 
             return Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Row(
-                    children: [
-                      Image.asset(
-                        'assets/images/JomRideLogo.png',
-                        height: 32,
-                      ),
-                    ],
-                  ),
-                ),
+                _buildHeader(),
+
+                /// 🗺 MAP
                 if (hasMap)
                   DriverTripMapSection(
                     pickupLatLng: LatLng(pickupLat, pickupLng),
@@ -90,6 +89,8 @@ class DriverTripPage extends StatelessWidget {
                     color: Colors.grey.shade300,
                     child: const Center(child: Text('Map unavailable')),
                   ),
+
+                /// 📦 CONTENT
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
@@ -101,11 +102,14 @@ class DriverTripPage extends StatelessWidget {
                           fare: DriverService.formatCurrency(fare),
                         ),
                         const SizedBox(height: 16),
+
                         DriverTripCustomerSection(
                           name: (trip['customerName'] as String?) ?? '-',
                           phone: (trip['phone'] as String?) ?? '-',
                         ),
-                        const SizedBox(height: 20),
+
+                        const SizedBox(height: 24),
+
                         _buildActions(context, trip, uid),
                       ],
                     ),
@@ -115,6 +119,36 @@ class DriverTripPage extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Image.asset(
+              'assets/images/JomRideLogo.png',
+              height: 28,
+            ),
+          ),
+          const Spacer(),
+          const Text(
+            'Active Trip',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: dark,
+            ),
+          ),
+          const Spacer(),
+        ],
       ),
     );
   }
@@ -138,24 +172,33 @@ class DriverTripPage extends StatelessWidget {
                     ),
                   );
                 },
-                icon: const Icon(
-                  Icons.support_agent,
-                  color: Color(0xFF334155),
-                ),
+                icon: const Icon(Icons.support_agent, color: dark),
                 label: const Text(
                   'Support',
                   style: TextStyle(
-                    color: Color(0xFF334155),
+                    color: dark,
                     fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
               ),
             ),
+
             const SizedBox(width: 12),
+
             Expanded(
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red,
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
                 onPressed: () {
                   Navigator.push(
@@ -165,28 +208,30 @@ class DriverTripPage extends StatelessWidget {
                     ),
                   );
                 },
-                icon: const Icon(
-                  Icons.warning,
-                  color: Colors.white,
-                ),
+                icon: const Icon(Icons.warning, color: Colors.white),
                 label: const Text(
                   'SOS',
                   style: TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+
+        const SizedBox(height: 16),
+
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              minimumSize: const Size.fromHeight(54),
+              backgroundColor: primary,
+              minimumSize: const Size.fromHeight(56),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
             ),
             onPressed: () async {
               await DriverHistoryFirestoreService.addHistory(
@@ -218,7 +263,7 @@ class DriverTripPage extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: Colors.white, 
               ),
             ),
           ),

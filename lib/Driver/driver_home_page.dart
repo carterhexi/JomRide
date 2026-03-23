@@ -8,20 +8,30 @@ import 'driver_service.dart';
 class DriverHomePage extends StatelessWidget {
   const DriverHomePage({super.key});
 
+  static const Color primaryBlue = Color(0xFF2563EB);
+  static const Color secondaryIndigo = Color(0xFF4F46E5);
+  static const Color accentCyan = Color(0xFF06B6D4);
+  static const Color darkSlate = Color(0xFF334155);
+  static const Color successGreen = Color(0xFF22C55E);
+  static const Color pageBg = Color(0xFFF5F7FB);
+
   @override
   Widget build(BuildContext context) {
     final uid = DriverService.currentUid;
 
     if (uid == null) {
       return const Scaffold(
+        backgroundColor: pageBg,
         body: SafeArea(
-          child: Center(child: Text('No logged in driver')),
+          child: Center(
+            child: Text('No logged in driver'),
+          ),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: pageBg,
       body: SafeArea(
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: DriverService.driverStream(uid),
@@ -33,29 +43,52 @@ class DriverHomePage extends StatelessWidget {
                 (data['totalEarnings'] as num?)?.toDouble() ?? 0.0;
             final totalTrips = (data['totalTrips'] as num?)?.toInt() ?? 0;
             final rating = (data['rating'] as num?)?.toDouble() ?? 0.0;
+            final driverName =
+                ((data['name'] as String?)?.trim().isNotEmpty ?? false)
+                    ? (data['name'] as String).trim()
+                    : 'Driver';
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildTopBar(context),
-                  const SizedBox(height: 20),
-                  _buildSummary(
+                  const SizedBox(height: 18),
+                  _buildHeroCard(
+                    driverName: driverName,
+                    isOnline: isOnline,
                     totalEarnings: totalEarnings,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildStatsRow(
                     totalTrips: totalTrips,
                     rating: rating,
                   ),
-                  const SizedBox(height: 28),
-                  const Text(
-                    'New Ride Requests',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF334155),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: const [
+                      Text(
+                        'New Ride Requests',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: darkSlate,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isOnline
+                        ? 'Available requests for you right now'
+                        : 'Go online to start receiving ride requests',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Colors.black54,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   if (!isOnline) _buildOfflineCard() else _buildPendingRequests(),
                 ],
               ),
@@ -69,9 +102,23 @@ class DriverHomePage extends StatelessWidget {
   Widget _buildTopBar(BuildContext context) {
     return Row(
       children: [
-        Image.asset(
-          'assets/images/JomRideLogo.png',
-          height: 40,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [
+              BoxShadow(
+                blurRadius: 10,
+                color: Color(0x14000000),
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Image.asset(
+            'assets/images/JomRideLogo.png',
+            height: 28,
+          ),
         ),
         const Spacer(),
         TextButton.icon(
@@ -81,52 +128,181 @@ class DriverHomePage extends StatelessWidget {
               Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
             }
           },
-          icon: const Icon(
-            Icons.logout,
-            color: Color(0xFF2563EB),
+          style: TextButton.styleFrom(
+            foregroundColor: primaryBlue,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
+          icon: const Icon(Icons.logout),
           label: const Text(
             'Logout',
-            style: TextStyle(
-              color: Color(0xFF2563EB),
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSummary({
+  Widget _buildHeroCard({
+    required String driverName,
+    required bool isOnline,
     required double totalEarnings,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [primaryBlue, secondaryIndigo],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 18,
+            color: Color(0x222563EB),
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 22,
+                backgroundColor: Color(0x33FFFFFF),
+                child: Icon(
+                  Icons.person,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Welcome back, $driverName',
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isOnline
+                      ? const Color(0x26FFFFFF)
+                      : const Color(0x1A000000),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isOnline ? successGreen : Colors.white30,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: isOnline ? successGreen : Colors.white54,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isOnline ? 'Online' : 'Offline',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          const Text(
+            "Today's Earnings",
+            style: TextStyle(
+              fontSize: 14,
+              color: Color(0xCCFFFFFF),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            DriverService.formatCurrency(totalEarnings),
+            style: const TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+              height: 1,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0x1FFFFFFF),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: const [
+                Icon(
+                  Icons.trending_up,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Keep going — more trips mean higher daily earnings.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsRow({
     required int totalTrips,
     required double rating,
   }) {
-    return Column(
+    return Row(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _SummaryCard(
-                title: "Today's Earnings",
-                value: DriverService.formatCurrency(totalEarnings),
-                highlight: true,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _SummaryCard(
-                title: 'Trips',
-                value: '$totalTrips',
-              ),
-            ),
-          ],
+        Expanded(
+          child: _StatCard(
+            title: 'Completed Trips',
+            value: '$totalTrips',
+            icon: Icons.local_taxi_outlined,
+            iconBg: const Color(0xFFE0F2FE),
+            iconColor: accentCyan,
+          ),
         ),
-        const SizedBox(height: 12),
-        _SummaryCard(
-          title: 'Rating',
-          value: rating > 0 ? '${rating.toStringAsFixed(1)} ★' : '5.00 ★',
-          fullWidth: true,
+        const SizedBox(width: 12),
+        Expanded(
+          child: _StatCard(
+            title: 'Driver Rating',
+            value: rating > 0 ? '${rating.toStringAsFixed(1)} ★' : '5.0 ★',
+            icon: Icons.star_rounded,
+            iconBg: const Color(0xFFEEF2FF),
+            iconColor: secondaryIndigo,
+          ),
         ),
       ],
     );
@@ -135,32 +311,52 @@ class DriverHomePage extends StatelessWidget {
   Widget _buildOfflineCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: const Column(
-        children: [
-          Icon(
-            Icons.power_settings_new,
-            size: 40,
-            color: Color(0xFF94A3B8),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 10,
+            color: Color(0x10000000),
+            offset: Offset(0, 4),
           ),
-          SizedBox(height: 12),
-          Text(
-            'You are offline',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF334155),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEFF6FF),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Icon(
+              Icons.power_settings_new,
+              size: 30,
+              color: primaryBlue,
             ),
           ),
-          SizedBox(height: 6),
-          Text(
-            'Turn on Working Status to receive ride requests',
+          const SizedBox(height: 14),
+          const Text(
+            'You are currently offline',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: darkSlate,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Turn on Working Status from your profile to start receiving ride requests.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black54),
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.black54,
+              height: 1.4,
+            ),
           ),
         ],
       ),
@@ -172,9 +368,18 @@ class DriverHomePage extends StatelessWidget {
       stream: DriverFirestoreService.pendingRequestsStream(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.all(30),
-            child: Center(child: CircularProgressIndicator()),
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: const Center(
+              child: CircularProgressIndicator(
+                color: primaryBlue,
+              ),
+            ),
           );
         }
 
@@ -183,20 +388,35 @@ class DriverHomePage extends StatelessWidget {
         if (docs.isEmpty) {
           return Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-            child: const Column(
-              children: [
-                Icon(Icons.inbox, size: 40, color: Color(0xFF94A3B8)),
+            child: Column(
+              children: const [
+                Icon(
+                  Icons.inbox_outlined,
+                  size: 42,
+                  color: Color(0xFF94A3B8),
+                ),
                 SizedBox(height: 10),
                 Text(
                   'No ride requests available',
                   style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF334155),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: darkSlate,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'New requests will appear here when customers book a ride.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.black54,
                   ),
                 ),
               ],
@@ -219,8 +439,10 @@ class DriverHomePage extends StatelessWidget {
   }
 
   Widget _buildRequestCard(Map<String, dynamic> request, BuildContext context) {
+    final fare = (request['fare'] as num?)?.toDouble() ?? 0.0;
+
     return InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
       onTap: () {
         Navigator.push(
           context,
@@ -230,17 +452,33 @@ class DriverHomePage extends StatelessWidget {
         );
       },
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: const [
+            BoxShadow(
+              blurRadius: 10,
+              color: Color(0x10000000),
+              offset: Offset(0, 4),
+            ),
+          ],
         ),
         child: Row(
           children: [
-            const CircleAvatar(
-              radius: 24,
-              backgroundColor: Color(0xFF2563EB),
-              child: Icon(Icons.person, color: Colors.white),
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [primaryBlue, accentCyan],
+                ),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(
+                Icons.person,
+                color: Colors.white,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -248,28 +486,69 @@ class DriverHomePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    request['customerName'] ?? '-',
+                    (request['customerName'] as String?) ?? '-',
                     style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF334155),
+                      color: darkSlate,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   Text(
-                    '${request['pickup']} → ${request['dropoff']}',
+                    '${request['pickup'] ?? '-'} → ${request['dropoff'] ?? '-'}',
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 13.5,
                       color: Colors.black54,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          request['duration']?.toString() ?? '-',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: primaryBlue,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        DriverService.formatCurrency(fare),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: secondaryIndigo,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            const Icon(
-              Icons.arrow_forward_ios,
-              size: 18,
-              color: Color(0xFF94A3B8),
+            const SizedBox(width: 8),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 16,
+                color: darkSlate,
+              ),
             ),
           ],
         ),
@@ -278,45 +557,66 @@ class DriverHomePage extends StatelessWidget {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
+class _StatCard extends StatelessWidget {
   final String title;
   final String value;
-  final bool fullWidth;
-  final bool highlight;
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
 
-  const _SummaryCard({
+  const _StatCard({
     required this.title,
     required this.value,
-    this.fullWidth = false,
-    this.highlight = false,
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: fullWidth ? double.infinity : null,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: highlight ? const Color(0xFF2563EB) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 10,
+            color: Color(0x10000000),
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 13,
-              color: highlight ? Colors.white70 : Colors.black54,
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              icon,
+              color: iconColor,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Colors.black54,
+            ),
+          ),
+          const SizedBox(height: 6),
           Text(
             value,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              color: highlight ? Colors.white : const Color(0xFF334155),
+              color: DriverHomePage.darkSlate,
             ),
           ),
         ],

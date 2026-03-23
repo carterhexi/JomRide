@@ -26,6 +26,10 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
   int _selectedDocumentIndex = 0;
   bool _isUploadingAvatar = false;
 
+  static const primary = Color(0xFF2563EB);
+  static const dark = Color(0xFF334155);
+  static const bg = Color(0xFFF5F7FB);
+
   final List<String> _documentTitles = const [
     'Driver License',
     'Insurance',
@@ -35,7 +39,7 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
   Future<void> _pickAndUploadAvatar(String uid) async {
     final picker = ImagePicker();
 
-    final XFile? file = await picker.pickImage(
+    final file = await picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 85,
     );
@@ -43,11 +47,9 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
     if (file == null) return;
 
     try {
-      setState(() {
-        _isUploadingAvatar = true;
-      });
+      setState(() => _isUploadingAvatar = true);
 
-      final Uint8List bytes = await file.readAsBytes();
+      final bytes = await file.readAsBytes();
 
       final imageUrl = await StorageService.uploadDriverProfileImage(
         uid: uid,
@@ -63,24 +65,14 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile photo updated'),
-        ),
+        const SnackBar(content: Text('Profile photo updated')),
       );
     } catch (e) {
-      if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to upload profile photo: $e'),
-        ),
+        SnackBar(content: Text('Upload failed: $e')),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          _isUploadingAvatar = false;
-        });
-      }
+      if (mounted) setState(() => _isUploadingAvatar = false);
     }
   }
 
@@ -90,16 +82,12 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
 
     if (uid == null) {
       return const Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: Text('No logged in driver'),
-          ),
-        ),
+        body: SafeArea(child: Center(child: Text('No logged in driver'))),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: bg,
       body: SafeArea(
         child: Stack(
           children: [
@@ -110,41 +98,14 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
                 final documents =
                     (data['documents'] as Map<String, dynamic>?) ?? {};
 
-                final name = (data['name'] as String?)?.trim();
-                final rating = (data['rating'] as num?)?.toDouble() ?? 0.0;
-                final vehicle = (data['vehicle'] as String?)?.trim();
-                final plateNumber = (data['plateNumber'] as String?)?.trim();
-                final color = (data['color'] as String?)?.trim();
-                final workingArea = (data['workingArea'] as String?)?.trim();
-                final isOnline = data['isOnline'] as bool? ?? false;
-                final totalTrips = (data['totalTrips'] as num?)?.toInt() ?? 0;
                 final profileImageUrl =
-                    (data['profileImageUrl'] as String?)?.trim() ?? '';
-
-                final displayName =
-                    (name != null && name.isNotEmpty) ? name : 'No Name';
-                final displayVehicle =
-                    (vehicle != null && vehicle.isNotEmpty) ? vehicle : 'Not set';
-                final displayPlateNumber =
-                    (plateNumber != null && plateNumber.isNotEmpty)
-                        ? plateNumber
-                        : '-';
-                final displayColor =
-                    (color != null && color.isNotEmpty) ? color : '-';
-                final displayWorkingArea =
-                    (workingArea != null && workingArea.isNotEmpty)
-                        ? workingArea
-                        : 'Not set';
+                    (data['profileImageUrl'] as String?) ?? '';
 
                 final documentUrls = [
-                  (documents['driverLicenseUrl'] as String?) ?? '',
-                  (documents['insuranceUrl'] as String?) ?? '',
-                  (documents['vehicleRegistrationUrl'] as String?) ?? '',
+                  documents['driverLicenseUrl'] ?? '',
+                  documents['insuranceUrl'] ?? '',
+                  documents['vehicleRegistrationUrl'] ?? '',
                 ];
-
-                if (_selectedDocumentIndex >= documentUrls.length) {
-                  _selectedDocumentIndex = 0;
-                }
 
                 final currentDocumentTitle =
                     _documentTitles[_selectedDocumentIndex];
@@ -154,44 +115,18 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      _buildTopBar(context),
-                      const SizedBox(height: 24),
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: DriverProfileOverviewSection(
-                          displayName: displayName,
-                          rating: rating,
-                          totalTrips: totalTrips,
-                          displayVehicle: displayVehicle,
-                          displayPlateNumber: displayPlateNumber,
-                          displayColor: displayColor,
-                          displayWorkingArea: displayWorkingArea,
-                          isOnline: isOnline,
-                          profileImageUrl: profileImageUrl,
-                          onAvatarTap: () => _pickAndUploadAvatar(uid),
-                          onWorkingStatusChanged: (value) async {
-                            await DriverService.updateWorkingStatus(
-                              uid: uid,
-                              isOnline: value,
-                            );
-                          },
-                        ),
-                      ),
+                      _buildHeader(context),
+                      const SizedBox(height: 20),
+
+                      _buildProfileCard(data, uid, profileImageUrl),
+
                       const SizedBox(height: 16),
+
                       ExpandableSection(
                         title: 'Documents',
-                        subtitle:
-                            'Driver license, insurance, vehicle registration',
+                        subtitle: 'Driver license, insurance, vehicle registration',
                         isExpanded: _showDocuments,
-                        onTap: () {
-                          setState(() {
-                            _showDocuments = !_showDocuments;
-                          });
-                        },
+                        onTap: () => setState(() => _showDocuments = !_showDocuments),
                         expandedChild: DriverProfileDocumentsSection(
                           currentTitle: currentDocumentTitle,
                           currentUrl: currentDocumentUrl,
@@ -214,24 +149,24 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
                           },
                         ),
                       ),
+
                       const SizedBox(height: 16),
+
                       ExpandableSection(
                         title: 'Safety Settings',
                         subtitle: 'Emergency support and account safety',
                         isExpanded: _showSafetySettings,
-                        onTap: () {
-                          setState(() {
-                            _showSafetySettings = !_showSafetySettings;
-                          });
-                        },
+                        onTap: () => setState(() => _showSafetySettings = !_showSafetySettings),
                         expandedChild: const DriverProfileSafetySection(),
                       ),
+
                       const SizedBox(height: 16),
+
                       ClickableSection(
                         title: 'Trip History',
                         subtitle: 'View completed trips',
-                        onTap: () async {
-                          await Navigator.push(
+                        onTap: () {
+                          Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (_) => const DriverHistoryPage(),
@@ -244,11 +179,12 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
                 );
               },
             ),
+
             if (_isUploadingAvatar)
               Container(
-                color: Colors.black26,
+                color: Colors.black45,
                 child: const Center(
-                  child: CircularProgressIndicator(),
+                  child: CircularProgressIndicator(color: Colors.white),
                 ),
               ),
           ],
@@ -257,44 +193,54 @@ class _DriverProfilePageState extends State<DriverProfilePage> {
     );
   }
 
-  Widget _buildTopBar(BuildContext context) {
+  Widget _buildHeader(BuildContext context) {
     return Row(
       children: [
         IconButton(
-          onPressed: () {
-            Navigator.maybePop(context);
-          },
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            color: Color(0xFF334155),
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back_ios_new, color: dark),
+        ),
+        Expanded(
+          child: Image.asset(
+            'assets/images/JomRideLogo.png',
+            height: 30,
           ),
         ),
-        const SizedBox(width: 8),
-        Image.asset(
-          'assets/images/JomRideLogo.png',
-          height: 36,
-        ),
-        const Spacer(),
-        TextButton.icon(
-          onPressed: () async {
-            await FirebaseAuth.instance.signOut();
-            if (context.mounted) {
-              Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-            }
-          },
-          icon: const Icon(
-            Icons.logout,
-            color: Color(0xFF2563EB),
-          ),
-          label: const Text(
-            'Logout',
-            style: TextStyle(
-              color: Color(0xFF2563EB),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
+        const SizedBox(width: 48),
       ],
+    );
+  }
+
+  Widget _buildProfileCard(
+      Map<String, dynamic> data, String uid, String imageUrl) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 12,
+            color: Color(0x14000000),
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: DriverProfileOverviewSection(
+        displayName: data['name'] ?? 'Driver',
+        rating: (data['rating'] as num?)?.toDouble() ?? 0,
+        totalTrips: (data['totalTrips'] as num?)?.toInt() ?? 0,
+        displayVehicle: data['vehicle'] ?? '-',
+        displayPlateNumber: data['plateNumber'] ?? '-',
+        displayColor: data['color'] ?? '-',
+        displayWorkingArea: data['workingArea'] ?? '-',
+        isOnline: data['isOnline'] ?? false,
+        profileImageUrl: imageUrl,
+        onAvatarTap: () => _pickAndUploadAvatar(uid),
+        onWorkingStatusChanged: (value) {
+          DriverService.updateWorkingStatus(uid: uid, isOnline: value);
+        },
+      ),
     );
   }
 }

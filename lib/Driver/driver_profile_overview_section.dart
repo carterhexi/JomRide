@@ -29,6 +29,10 @@ class DriverProfileOverviewSection extends StatelessWidget {
     required this.onWorkingStatusChanged,
   });
 
+  static const primary = Color(0xFF2563EB);
+  static const secondary = Color(0xFF4F46E5);
+  static const dark = Color(0xFF334155);
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -37,27 +41,37 @@ class DriverProfileOverviewSection extends StatelessWidget {
           onTap: onAvatarTap,
           child: Stack(
             children: [
-              CircleAvatar(
-                radius: 56,
-                backgroundColor: const Color(0xFFDBEAFE),
-                backgroundImage:
-                    profileImageUrl.isNotEmpty ? NetworkImage(profileImageUrl) : null,
-                child: profileImageUrl.isEmpty
-                    ? const Icon(
-                        Icons.person,
-                        size: 52,
-                        color: Color(0xFF2563EB),
-                      )
-                    : null,
+              Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [primary, secondary],
+                  ),
+                ),
+                padding: const EdgeInsets.all(3),
+                child: CircleAvatar(
+                  radius: 56,
+                  backgroundColor: Colors.white,
+                  backgroundImage: profileImageUrl.isNotEmpty
+                      ? NetworkImage(profileImageUrl)
+                      : null,
+                  child: profileImageUrl.isEmpty
+                      ? const Icon(
+                          Icons.person,
+                          size: 52,
+                          color: primary,
+                        )
+                      : null,
+                ),
               ),
               Positioned(
-                right: 0,
-                bottom: 0,
+                right: 2,
+                bottom: 2,
                 child: Container(
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB),
+                    color: primary,
                     borderRadius: BorderRadius.circular(17),
                     border: Border.all(color: Colors.white, width: 2),
                   ),
@@ -71,63 +85,93 @@ class DriverProfileOverviewSection extends StatelessWidget {
             ],
           ),
         ),
+
         const SizedBox(height: 12),
+
         const Text(
-          'Tap to upload photo',
+          'Tap to change photo',
           style: TextStyle(
             fontSize: 13,
             color: Colors.black54,
           ),
         ),
-        const SizedBox(height: 14),
-        Text(
-          displayName,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF334155),
+
+        const SizedBox(height: 18),
+
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(
+                blurRadius: 10,
+                color: Color(0x12000000),
+                offset: Offset(0, 4),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          rating > 0 ? 'Rating: ${rating.toStringAsFixed(1)} ★' : '5.00 ★',
-          style: const TextStyle(
-            fontSize: 15,
-            color: Colors.black54,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Total Rides: $totalTrips',
-          style: const TextStyle(
-            fontSize: 15,
-            color: Colors.black54,
-          ),
-        ),
-        const SizedBox(height: 24),
-        SectionCard(
-          title: 'Vehicle Information',
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Vehicle: $displayVehicle',
-                style: const TextStyle(color: Color(0xFF334155)),
+                displayName,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: dark,
+                ),
               ),
               const SizedBox(height: 8),
-              Text(
-                'Plate Number: $displayPlateNumber',
-                style: const TextStyle(color: Color(0xFF334155)),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Color: $displayColor',
-                style: const TextStyle(color: Color(0xFF334155)),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.star, size: 18, color: Colors.amber),
+                  const SizedBox(width: 4),
+                  Text(
+                    rating > 0
+                        ? rating.toStringAsFixed(1)
+                        : '5.00',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Container(
+                    width: 1,
+                    height: 14,
+                    color: Colors.grey.shade300,
+                  ),
+                  const SizedBox(width: 14),
+                  Text(
+                    '$totalTrips trips',
+                    style: const TextStyle(
+                      color: Colors.black54,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
+
+        const SizedBox(height: 18),
+
+        SectionCard(
+          title: 'Vehicle Information',
+          child: Column(
+            children: [
+              _vehicleRow(Icons.directions_car, displayVehicle),
+              const SizedBox(height: 10),
+              _vehicleRow(Icons.confirmation_number, displayPlateNumber),
+              const SizedBox(height: 10),
+              _vehicleRow(Icons.color_lens, displayColor),
+            ],
+          ),
+        ),
+
         const SizedBox(height: 16),
+
         SectionCard(
           title: 'Working Preferences',
           child: Column(
@@ -136,26 +180,55 @@ class DriverProfileOverviewSection extends StatelessWidget {
                 title: 'Working Area',
                 value: displayWorkingArea,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
                     'Working Status',
                     style: TextStyle(
-                      fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF334155),
+                      color: dark,
                     ),
                   ),
-                  Switch(
-                    value: isOnline,
-                    activeColor: const Color(0xFF2563EB),
-                    onChanged: onWorkingStatusChanged,
+                  Row(
+                    children: [
+                      Text(
+                        isOnline ? 'Online' : 'Offline',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isOnline ? Colors.green : Colors.grey,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Switch(
+                        value: isOnline,
+                        activeColor: primary,
+                        onChanged: onWorkingStatusChanged,
+                      ),
+                    ],
                   ),
                 ],
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _vehicleRow(IconData icon, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: dark,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
