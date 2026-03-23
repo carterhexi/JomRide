@@ -23,10 +23,13 @@ class DriverService {
     required String plateNumber,
     required String color,
     required String workingArea,
+    String? driverLicenseUrl,
+    String? insuranceUrl,
+    String? vehicleRegistrationUrl,
   }) async {
     final doc = await driverRef(uid).get();
 
-    final data = {
+    final data = <String, dynamic>{
       'uid': uid,
       'role': 'driver',
       'email': email,
@@ -37,6 +40,12 @@ class DriverService {
       'color': color,
       'workingArea': workingArea,
       'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    data['documents'] = {
+      'driverLicenseUrl': driverLicenseUrl ?? '',
+      'insuranceUrl': insuranceUrl ?? '',
+      'vehicleRegistrationUrl': vehicleRegistrationUrl ?? '',
     };
 
     if (!doc.exists) {

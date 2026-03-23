@@ -1,5 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'Driver/driver_main_page.dart';
 import 'Driver/driver_service.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -10,29 +16,33 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  final _accountFormKey = GlobalKey<FormState>();
-  final _profileFormKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FormState>();
 
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  final _confirmPassword = TextEditingController();
+  final TextEditingController _email = TextEditingController();
+  final TextEditingController _password = TextEditingController();
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _vehicle = TextEditingController();
+  final TextEditingController _plateNumber = TextEditingController();
+  final TextEditingController _color = TextEditingController();
+  final TextEditingController _workingArea = TextEditingController();
 
-  final _name = TextEditingController();
-  final _vehicle = TextEditingController();
-  final _plateNumber = TextEditingController();
-  final _color = TextEditingController();
-  final _workingArea = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
 
-  String selectedRole = '';
-  bool accountCreated = false;
-  bool _busy = false;
-  String? _uid;
+  Uint8List? _driverLicenseBytes;
+  Uint8List? _insuranceBytes;
+  Uint8List? _vehicleRegistrationBytes;
+
+  String? _driverLicenseName;
+  String? _insuranceName;
+  String? _vehicleRegistrationName;
+
+  bool _isLoading = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
-    _confirmPassword.dispose();
     _name.dispose();
     _vehicle.dispose();
     _plateNumber.dispose();
@@ -41,17 +51,81 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  Future<void> _createAccount() async {
-    if (!_accountFormKey.currentState!.validate()) return;
-
-    if (selectedRole.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a role')),
+  Future<void> _pickImage(String type) async {
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
       );
+
+      if (file == null) return;
+
+      final bytes = await file.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        if (type == 'driverLicense') {
+          _driverLicenseBytes = bytes;
+          _driverLicenseName = file.name;
+        } else if (type == 'insurance') {
+          _insuranceBytes = bytes;
+          _insuranceName = file.name;
+        } else if (type == 'vehicleRegistration') {
+          _vehicleRegistrationBytes = bytes;
+          _vehicleRegistrationName = file.name;
+        }
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Failed to pick image: $e';
+      });
+    }
+  }
+
+  Future<String> _uploadDocument({
+    required String uid,
+    required Uint8List bytes,
+    required String fileName,
+    required String docType,
+  }) async {
+    final ext = fileName.split('.').last.toLowerCase();
+    final safeExt = (ext == 'jpg' || ext == 'jpeg' || ext == 'png') ? ext : 'jpg';
+
+    final ref = FirebaseStorage.instance
+        .ref()
+        .child('drivers')
+        .child(uid)
+        .child('documents')
+        .child('$docType.$safeExt');
+
+    final metadata = SettableMetadata(
+      contentType: safeExt == 'png' ? 'image/png' : 'image/jpeg',
+    );
+
+    await ref.putData(bytes, metadata);
+    return ref.getDownloadURL();
+  }
+
+  Future<void> _registerDriver() async {
+    FocusScope.of(context).unfocus();
+
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_driverLicenseBytes == null ||
+        _insuranceBytes == null ||
+        _vehicleRegistrationBytes == null) {
+      setState(() {
+        _errorMessage =
+            'Please upload all required document images before registering.';
+      });
       return;
     }
 
-    setState(() => _busy = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
 
     try {
       final credential =
@@ -60,281 +134,346 @@ class _RegisterPageState extends State<RegisterPage> {
         password: _password.text.trim(),
       );
 
-      _uid = credential.user?.uid;
+      final uid = credential.user!.uid;
 
-      if (!mounted) return;
-
-      if (selectedRole == 'Driver') {
-        setState(() {
-          accountCreated = true;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Account created. Please complete driver profile.'),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$selectedRole registration coming soon')),
-        );
-      }
-    } on FirebaseAuthException catch (e) {
-      String message = 'Registration failed';
-
-      if (e.code == 'email-already-in-use') {
-        message = 'This email is already in use';
-      } else if (e.code == 'invalid-email') {
-        message = 'Invalid email';
-      } else if (e.code == 'weak-password') {
-        message = 'Password is too weak';
-      }
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
+      final driverLicenseUrl = await _uploadDocument(
+        uid: uid,
+        bytes: _driverLicenseBytes!,
+        fileName: _driverLicenseName ?? 'driver_license.jpg',
+        docType: 'driver_license',
       );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
 
-  Future<void> _saveDriverProfile() async {
-    if (!_profileFormKey.currentState!.validate()) return;
-    if (_uid == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Missing user account')),
+      final insuranceUrl = await _uploadDocument(
+        uid: uid,
+        bytes: _insuranceBytes!,
+        fileName: _insuranceName ?? 'insurance.jpg',
+        docType: 'insurance',
       );
-      return;
-    }
 
-    setState(() => _busy = true);
+      final vehicleRegistrationUrl = await _uploadDocument(
+        uid: uid,
+        bytes: _vehicleRegistrationBytes!,
+        fileName: _vehicleRegistrationName ?? 'vehicle_registration.jpg',
+        docType: 'vehicle_registration',
+      );
 
-    try {
       await DriverService.createOrUpdateDriverProfile(
-        uid: _uid!,
+        uid: uid,
         email: _email.text.trim(),
         name: _name.text.trim(),
-        rating: 4.9,
+        rating: 0.0,
         vehicle: _vehicle.text.trim(),
         plateNumber: _plateNumber.text.trim(),
         color: _color.text.trim(),
         workingArea: _workingArea.text.trim(),
+        driverLicenseUrl: driverLicenseUrl,
+        insuranceUrl: insuranceUrl,
+        vehicleRegistrationUrl: vehicleRegistrationUrl,
       );
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Driver profile saved successfully')),
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const DriverMainPage()),
+        (route) => false,
       );
-
-      Navigator.pop(context);
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to save driver profile')),
-      );
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        if (e.code == 'email-already-in-use') {
+          _errorMessage = 'This email is already registered.';
+        } else if (e.code == 'invalid-email') {
+          _errorMessage = 'Invalid email address.';
+        } else if (e.code == 'weak-password') {
+          _errorMessage = 'Password is too weak.';
+        } else {
+          _errorMessage = e.message ?? 'Registration failed.';
+        }
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Registration failed: $e';
+      });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
-  Widget _roleButton(String role) {
-    final selected = selectedRole == role;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            selectedRole = role;
-          });
-        },
-        child: Container(
-          height: 50,
-          decoration: BoxDecoration(
-            color: selected ? Colors.black : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.black12),
-          ),
-          child: Center(
-            child: Text(
-              role,
-              style: TextStyle(
-                color: selected ? Colors.white : Colors.black,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _input(
-    TextEditingController controller,
-    String label, {
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    required String validatorMessage,
     bool obscureText = false,
-    TextInputType? keyboardType,
-    String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
-      keyboardType: keyboardType,
-      validator: validator ??
-          (v) => v == null || v.trim().isEmpty ? 'Required' : null,
       decoration: InputDecoration(
         labelText: label,
-        floatingLabelBehavior: FloatingLabelBehavior.always,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
+      validator: (value) {
+        if (value == null || value.trim().isEmpty) {
+          return validatorMessage;
+        }
+        if (label == 'Password' && value.trim().length < 6) {
+          return 'Password must be at least 6 characters.';
+        }
+        return null;
+      },
+    );
+  }
+
+  Widget _buildDocumentPicker({
+    required String title,
+    required Uint8List? imageBytes,
+    required String? fileName,
+    required VoidCallback onPick,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 8,
+            color: Colors.black12,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            height: 180,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F7F7),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.black12),
+            ),
+            child: imageBytes != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.memory(
+                      imageBytes,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                : const Center(
+                    child: Text(
+                      'No image selected',
+                      style: TextStyle(color: Colors.black54),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            fileName ?? 'No file chosen',
+            style: const TextStyle(
+              fontSize: 13,
+              color: Colors.black54,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onPick,
+              icon: const Icon(Icons.upload_file),
+              label: const Text('Upload Image'),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final showDriverProfile = selectedRole == 'Driver' && accountCreated;
-
     return Scaffold(
+      backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
-        title: const Text('Register'),
+        title: const Text('Driver Register'),
         centerTitle: true,
+        backgroundColor: const Color(0xFFF5F5F5),
+        elevation: 0,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              const Text(
-                'Select Role',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  _roleButton('Driver'),
-                  const SizedBox(width: 10),
-                  _roleButton('Customer'),
-                  const SizedBox(width: 10),
-                  _roleButton('Admin'),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              if (!accountCreated) ...[
-                Form(
-                  key: _accountFormKey,
-                  child: Column(
-                    children: [
-                      _input(
-                        _email,
-                        'Email',
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return 'Required';
-                          if (!v.contains('@')) return 'Invalid email';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      _input(
-                        _password,
-                        'Password',
-                        obscureText: true,
-                        validator: (v) {
-                          if (v == null || v.isEmpty) return 'Required';
-                          if (v.length < 6) return 'Min 6 characters';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      _input(
-                        _confirmPassword,
-                        'Confirm Password',
-                        obscureText: true,
-                        validator: (v) {
-                          if (v == null || v.isEmpty) return 'Required';
-                          if (v != _password.text) {
-                            return 'Password does not match';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: _busy ? null : _createAccount,
-                          child: _busy
-                              ? const CircularProgressIndicator()
-                              : const Text('Continue'),
-                        ),
-                      ),
-                    ],
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Create Driver Account',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              ],
-
-              if (showDriverProfile) ...[
                 const SizedBox(height: 8),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Driver Profile',
+                const Text(
+                  'Please complete your account details and upload all required document images.',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.black54,
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                _buildTextField(
+                  controller: _email,
+                  label: 'Email',
+                  validatorMessage: 'Please enter your email.',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _password,
+                  label: 'Password',
+                  validatorMessage: 'Please enter your password.',
+                  obscureText: true,
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _name,
+                  label: 'Full Name',
+                  validatorMessage: 'Please enter your name.',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _vehicle,
+                  label: 'Vehicle',
+                  validatorMessage: 'Please enter your vehicle.',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _plateNumber,
+                  label: 'Plate Number',
+                  validatorMessage: 'Please enter your plate number.',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _color,
+                  label: 'Vehicle Color',
+                  validatorMessage: 'Please enter your vehicle color.',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _workingArea,
+                  label: 'Working Area',
+                  validatorMessage: 'Please enter your working area.',
+                ),
+                const SizedBox(height: 24),
+
+                const Text(
+                  'Required Documents',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3E0),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.orange.shade200),
+                  ),
+                  child: const Text(
+                    'Reminder: Upload clear image files only (JPG, JPEG, PNG). '
+                    'Blurry, cropped, or unreadable images may delay verification.',
                     style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: Colors.black87,
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                Form(
-                  key: _profileFormKey,
-                  child: Column(
-                    children: [
-                      _input(_name, 'Name'),
-                      const SizedBox(height: 12),
-                      _input(_vehicle, 'Vehicle'),
-                      const SizedBox(height: 12),
-                      _input(_plateNumber, 'Plate Number'),
-                      const SizedBox(height: 12),
-                      _input(_color, 'Car Color'),
-                      const SizedBox(height: 12),
-                      _input(_workingArea, 'Working Area'),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: _busy ? null : _saveDriverProfile,
-                          child: _busy
-                              ? const CircularProgressIndicator()
-                              : const Text('Register as Driver'),
-                        ),
+
+                _buildDocumentPicker(
+                  title: 'Driver License',
+                  imageBytes: _driverLicenseBytes,
+                  fileName: _driverLicenseName,
+                  onPick: () => _pickImage('driverLicense'),
+                ),
+                const SizedBox(height: 16),
+
+                _buildDocumentPicker(
+                  title: 'Insurance',
+                  imageBytes: _insuranceBytes,
+                  fileName: _insuranceName,
+                  onPick: () => _pickImage('insurance'),
+                ),
+                const SizedBox(height: 16),
+
+                _buildDocumentPicker(
+                  title: 'Vehicle Registration',
+                  imageBytes: _vehicleRegistrationBytes,
+                  fileName: _vehicleRegistrationName,
+                  onPick: () => _pickImage('vehicleRegistration'),
+                ),
+                const SizedBox(height: 20),
+
+                if (_errorMessage != null) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.red.shade200),
+                    ),
+                    child: Text(
+                      _errorMessage!,
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: 13,
                       ),
-                    ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _registerDriver,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(54),
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Register as Driver'),
                   ),
                 ),
               ],
-
-              if (selectedRole == 'Customer' && accountCreated)
-                const Padding(
-                  padding: EdgeInsets.only(top: 20),
-                  child: Text(
-                    'Customer profile flow coming soon...',
-                    style: TextStyle(color: Colors.black54),
-                  ),
-                ),
-
-              if (selectedRole == 'Admin' && accountCreated)
-                const Padding(
-                  padding: EdgeInsets.only(top: 20),
-                  child: Text(
-                    'Admin profile flow coming soon...',
-                    style: TextStyle(color: Colors.black54),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),

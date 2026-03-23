@@ -1,11 +1,26 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'driver_history_page.dart';
 import 'driver_service.dart';
-import 'driver_header.dart';
 
-class DriverProfilePage extends StatelessWidget {
+class DriverProfilePage extends StatefulWidget {
   const DriverProfilePage({super.key});
+
+  @override
+  State<DriverProfilePage> createState() => _DriverProfilePageState();
+}
+
+class _DriverProfilePageState extends State<DriverProfilePage> {
+  bool _showDocuments = false;
+  bool _showSafetySettings = false;
+  int _selectedDocumentIndex = 0;
+
+  final List<String> _documentTitles = const [
+    'Driver License',
+    'Insurance',
+    'Vehicle Registration',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +53,8 @@ class DriverProfilePage extends StatelessWidget {
             }
 
             final data = snapshot.data?.data() ?? {};
+            final documents =
+                (data['documents'] as Map<String, dynamic>?) ?? {};
 
             final name = (data['name'] as String?)?.trim();
             final rating = (data['rating'] as num?)?.toDouble() ?? 0.0;
@@ -63,11 +80,30 @@ class DriverProfilePage extends StatelessWidget {
                     ? workingArea
                     : 'Not set';
 
+            final documentUrls = [
+              (documents['driverLicenseUrl'] as String?) ?? '',
+              (documents['insuranceUrl'] as String?) ?? '',
+              (documents['vehicleRegistrationUrl'] as String?) ?? '',
+            ];
+
+            if (_selectedDocumentIndex >= documentUrls.length) {
+              _selectedDocumentIndex = 0;
+            }
+
+            final currentDocumentTitle =
+                _documentTitles[_selectedDocumentIndex];
+            final currentDocumentUrl = documentUrls[_selectedDocumentIndex];
+
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  const DriverHeader(title: 'JomRide'),
+                  _buildHeader(context),
+                  const SizedBox(height: 24),
+                  const CircleAvatar(
+                    radius: 42,
+                    child: Icon(Icons.person, size: 42),
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     displayName,
@@ -140,22 +176,37 @@ class DriverProfilePage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _buildClickableSection(
-                    context,
+                  _buildExpandableSection(
                     title: 'Documents',
-                    subtitle: 'Driver license, insurance, permits',
+                    subtitle: 'Driver license, insurance, vehicle registration',
+                    isExpanded: _showDocuments,
+                    onTap: () {
+                      setState(() {
+                        _showDocuments = !_showDocuments;
+                      });
+                    },
+                    expandedChild: _buildDocumentsContent(
+                      currentTitle: currentDocumentTitle,
+                      currentUrl: currentDocumentUrl,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  _buildClickableSection(
-                    context,
+                  _buildExpandableSection(
                     title: 'Safety Settings',
                     subtitle: 'Emergency support and account safety',
+                    isExpanded: _showSafetySettings,
+                    onTap: () {
+                      setState(() {
+                        _showSafetySettings = !_showSafetySettings;
+                      });
+                    },
+                    expandedChild: _buildSafetySettingsContent(),
                   ),
                   const SizedBox(height: 16),
                   _buildClickableSection(
                     context,
                     title: 'Trip History',
-                    subtitle: 'View completed and cancelled trips',
+                    subtitle: 'View completed trips',
                     onTap: () async {
                       await Navigator.push(
                         context,
@@ -171,6 +222,34 @@ class DriverProfilePage extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        const Text(
+          'JomRide',
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        TextButton.icon(
+          onPressed: () async {
+            await FirebaseAuth.instance.signOut();
+            if (context.mounted) {
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                '/',
+                (route) => false,
+              );
+            }
+          },
+          icon: const Icon(Icons.logout),
+          label: const Text('Log Out'),
+        ),
+      ],
     );
   }
 
@@ -209,6 +288,188 @@ class DriverProfilePage extends StatelessWidget {
     );
   }
 
+  Widget _buildExpandableSection({
+    required String title,
+    required String subtitle,
+    required bool isExpanded,
+    required VoidCallback onTap,
+    required Widget expandedChild,
+  }) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 8,
+            color: Colors.black12,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    isExpanded ? Icons.expand_less : Icons.expand_more,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (isExpanded) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: expandedChild,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDocumentsContent({
+    required String currentTitle,
+    required String currentUrl,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          currentTitle,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            IconButton(
+              onPressed: () {
+                setState(() {
+                  _selectedDocumentIndex =
+                      (_selectedDocumentIndex - 1 + _documentTitles.length) %
+                          _documentTitles.length;
+                });
+              },
+              icon: const Icon(Icons.arrow_back_ios_new),
+            ),
+            Expanded(
+              child: Container(
+                height: 220,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7F7F7),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.black12),
+                ),
+                child: currentUrl.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.network(
+                          currentUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) {
+                            return const Center(
+                              child: Text('Failed to load image'),
+                            );
+                          },
+                        ),
+                      )
+                    : const Center(
+                        child: Text(
+                          'No document uploaded',
+                          style: TextStyle(color: Colors.black54),
+                        ),
+                      ),
+              ),
+            ),
+            IconButton(
+              onPressed: () {
+                setState(() {
+                  _selectedDocumentIndex =
+                      (_selectedDocumentIndex + 1) % _documentTitles.length;
+                });
+              },
+              icon: const Icon(Icons.arrow_forward_ios),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: Text(
+            '${_selectedDocumentIndex + 1} / ${_documentTitles.length}',
+            style: const TextStyle(
+              fontSize: 13,
+              color: Colors.black54,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSafetySettingsContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: const [
+        _SafetyItem(
+          title: 'Emergency Hotline',
+          subtitle: '999',
+          icon: Icons.local_phone,
+        ),
+        SizedBox(height: 12),
+        _SafetyItem(
+          title: 'Customer Service',
+          subtitle: 'Use in-trip support for assistance',
+          icon: Icons.support_agent,
+        ),
+        SizedBox(height: 12),
+        _SafetyItem(
+          title: 'SOS Guidance',
+          subtitle: 'Use SOS button during active trip emergencies',
+          icon: Icons.warning_amber_rounded,
+        ),
+        SizedBox(height: 12),
+        _SafetyItem(
+          title: 'Account Security',
+          subtitle: 'Password and advanced security settings coming soon',
+          icon: Icons.lock_outline,
+        ),
+      ],
+    );
+  }
+
   Widget _buildClickableSection(
     BuildContext context, {
     required String title,
@@ -217,12 +478,7 @@ class DriverProfilePage extends StatelessWidget {
   }) {
     return InkWell(
       borderRadius: BorderRadius.circular(18),
-      onTap: onTap ??
-          () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('$title clicked')),
-            );
-          },
+      onTap: onTap,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
@@ -284,6 +540,53 @@ class DriverProfilePage extends StatelessWidget {
           style: const TextStyle(
             fontSize: 15,
             color: Colors.black54,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SafetyItem extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  const _SafetyItem({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 22,
+          child: Icon(icon),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: Colors.black54,
+                ),
+              ),
+            ],
           ),
         ),
       ],
