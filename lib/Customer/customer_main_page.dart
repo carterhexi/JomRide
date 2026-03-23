@@ -1,13 +1,20 @@
 // lib/Customer/customer_main_page.dart
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/book_rides.dart';
+import 'package:mae_assignment/Customer/customer_profile.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
+import 'package:mae_assignment/Customer/rides_history.dart';
 
 class CustomerMainPage extends StatelessWidget {
-  const CustomerMainPage({super.key});
+  const CustomerMainPage({
+    super.key,
+    this.userName =
+        "Wong", // legacy defaults (not used once UserStore is active)
+    this.balanceText = "RM1,000",
+  });
 
-  // Replace these later with Firebase values
-  final String userName = "Wong";
-  final String balanceText = "RM1,000";
+  final String userName;
+  final String balanceText;
 
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
@@ -22,37 +29,45 @@ class CustomerMainPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar: logo + profile picture (exception: profile can be rounded)
+              // Top bar: logo + profile picture (profile image reacts to store)
               Row(
                 children: [
                   const _LogoBadge(),
                   const Spacer(),
-                  SizedBox(
-                    height: 48,
-                    width: 48,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(
-                        'assets/images/CustomerProfilePic.png',
-                        fit: BoxFit.cover,
-                      ),
-                    ),
+                  ValueListenableBuilder<UserData>(
+                    valueListenable: UserStore.user,
+                    builder: (_, data, __) {
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.asset(
+                          data.profileImageAsset,
+                          height: 48,
+                          width: 48,
+                          fit: BoxFit.cover,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
 
-              // ===== Divider under the top bar =====
+              // Divider under the top bar
               const _TopDivider(),
 
-              // Greeting
-              Text(
-                "Welcome, $userName!",
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: _ink,
-                  height: 1.2,
-                ),
+              // Greeting (reactive name)
+              ValueListenableBuilder<UserData>(
+                valueListenable: UserStore.user,
+                builder: (_, data, __) {
+                  return Text(
+                    "Welcome, ${data.name}!",
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
+                      height: 1.2,
+                    ),
+                  );
+                },
               ),
 
               const SizedBox(height: 12),
@@ -82,14 +97,25 @@ class CustomerMainPage extends StatelessWidget {
                     icon: Icons.person,
                     label: "Profile",
                     onTap: () {
-                      // TODO: Navigator.push to Profile page
+                      // Open profile (it will read current values from UserStore)
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const CustomerProfilePage(),
+                        ),
+                      );
                     },
                   ),
                   ActionTile(
                     icon: Icons.history,
                     label: "History",
                     onTap: () {
-                      // TODO: Navigator.push to History page
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const RidesHistoryPage(),
+                        ),
+                      );
                     },
                   ),
                   ActionTile(
@@ -104,7 +130,7 @@ class CustomerMainPage extends StatelessWidget {
 
               const Spacer(),
 
-              // Bottom balance bar
+              // Bottom balance bar (reactive balance)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -115,24 +141,29 @@ class CustomerMainPage extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(color: _ink, fontSize: 16),
-                          children: [
-                            const TextSpan(
-                              text: "Balance: ",
-                              style: TextStyle(color: Color(0xFF444444)),
+                      child: ValueListenableBuilder<UserData>(
+                        valueListenable: UserStore.user,
+                        builder: (_, data, __) {
+                          return RichText(
+                            text: TextSpan(
+                              style: const TextStyle(color: _ink, fontSize: 16),
+                              children: [
+                                const TextSpan(
+                                  text: "Balance: ",
+                                  style: TextStyle(color: Color(0xFF444444)),
+                                ),
+                                TextSpan(
+                                  text: data.balanceText,
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w900,
+                                    color: _ink,
+                                  ),
+                                ),
+                              ],
                             ),
-                            TextSpan(
-                              text: balanceText,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: _ink,
-                              ),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                     ),
                     // Circular "+" button
@@ -165,7 +196,7 @@ class CustomerMainPage extends StatelessWidget {
   }
 }
 
-/// Thin horizontal divider under the top bar
+/// Divider under top bar
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
 
@@ -176,11 +207,7 @@ class _TopDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(
-        height: 0,
-        thickness: _stroke,
-        color: _ink,
-      ),
+      child: Divider(height: 0, thickness: _stroke, color: _ink),
     );
   }
 }
@@ -193,10 +220,7 @@ class _LogoBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 53,
-      child: Image.asset(
-        'assets/images/JomRideLogo.png',
-        fit: BoxFit.contain,
-      ),
+      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
     );
   }
 }

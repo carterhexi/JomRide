@@ -1,7 +1,7 @@
 // lib/Customer/find_rides.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:mae_assignment/Customer/found_driver.dart'; // update package path
+import 'package:mae_assignment/Customer/found_driver.dart';
 
 class FindRidesPage extends StatefulWidget {
   const FindRidesPage({
@@ -21,7 +21,7 @@ class _FindRidesPageState extends State<FindRidesPage> {
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
 
-  // Replace later with Firebase value
+  // Replace later with Firebase value if needed
   final String balanceText = "RM1,000";
 
   // Simple animated dots for "Finding Drivers..."
@@ -56,14 +56,16 @@ class _FindRidesPageState extends State<FindRidesPage> {
   void _onConfirm() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const FoundDriverPage(
+        builder: (_) => FoundDriverPage(
           driverName: 'Ali Mohammad',
           carModel: 'Proton Axia',
           rating: 5.0,
           priceText: 'RM15',
-          traits: ['Friendly', 'Talkative'],
+          traits: const ['Friendly', 'Talkative'],
           driverImageAsset: 'assets/images/DriverPicture.png',
-          // balanceText: 'RM1,000', // optional override
+          // pass along the route context so later pages can log to history
+          pickup: widget.pickup,
+          destination: widget.destination,
         ),
       ),
     );
@@ -82,7 +84,7 @@ class _FindRidesPageState extends State<FindRidesPage> {
               // Top bar: logo (left) + profile image (right)
               Row(
                 children: [
-                  const _LogoImage(), // no border logo
+                  const _LogoImage(), // plain logo
                   const Spacer(),
                   // Profile image (exception: rounded allowed)
                   ClipRRect(
@@ -111,7 +113,7 @@ class _FindRidesPageState extends State<FindRidesPage> {
                 ),
               ),
 
-              // (Optional) Show pickup/destination context
+              // Show pickup/destination context
               Text(
                 'From: ${widget.pickup}\nTo: ${widget.destination}',
                 style: const TextStyle(fontSize: 14, color: Colors.black54),
@@ -125,7 +127,7 @@ class _FindRidesPageState extends State<FindRidesPage> {
                     'assets/images/MapPicture.png',
                     width: 300,
                     height: 290,
-                    fit: BoxFit.cover, // change to BoxFit.contain if you don't want any cropping
+                    fit: BoxFit.cover, // change to BoxFit.contain for no cropping
                   ),
                 ),
               ),

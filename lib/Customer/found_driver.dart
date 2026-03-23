@@ -1,19 +1,25 @@
 // lib/Customer/found_driver.dart
 import 'package:flutter/material.dart';
+import 'package:mae_assignment/Customer/wait_driver.dart';
 
 class FoundDriverPage extends StatelessWidget {
   const FoundDriverPage({
     super.key,
     required this.driverName,
     required this.carModel,
-    required this.rating,           // 0.0–5.0
-    required this.priceText,        // e.g., "RM15"
-    required this.traits,           // e.g., ["Friendly", "Talkative"]
-    required this.driverImageAsset, // e.g., 'assets/images/DriverPicture.png'
+    required this.rating,            // 0.0–5.0
+    required this.priceText,         // e.g., "RM15"
+    required this.traits,            // e.g., ["Friendly", "Talkative"]
+    required this.driverImageAsset,  // e.g., 'assets/images/DriverPicture.png'
+    required this.pickup,            // carried from FindRidesPage
+    required this.destination,       // carried from FindRidesPage
     this.balanceText = "RM1,000",
     this.onCancel,
     this.onConfirm,
   });
+
+  final String pickup;
+  final String destination;
 
   final String driverName;
   final String carModel;
@@ -48,6 +54,18 @@ class FoundDriverPage extends StatelessWidget {
       return Row(children: icons);
     }
 
+    void _goToWaitDriver() {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => WaitDriverPage(
+            pickup: pickup,
+            destination: destination,
+            // (eta/distance optional; page generates random values if not provided)
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFE9ECEF),
       body: SafeArea(
@@ -56,7 +74,7 @@ class FoundDriverPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar: logo (left) + profile image (right) — allowed exceptions
+              // Top bar: logo (left) + profile image (right)
               Row(
                 children: [
                   Image.asset(
@@ -65,16 +83,19 @@ class FoundDriverPage extends StatelessWidget {
                     fit: BoxFit.contain,
                   ),
                   const Spacer(),
-                  Image.asset(
-                    'assets/images/CustomerProfilePic.png',
-                    height: 48,
-                    width: 48,
-                    fit: BoxFit.cover,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/images/CustomerProfilePic.png',
+                      height: 48,
+                      width: 48,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ],
               ),
 
-              // Divider under the top bar (to match other pages)
+              // Divider under the top bar
               const _TopDivider(),
 
               const Text(
@@ -106,7 +127,7 @@ class FoundDriverPage extends StatelessWidget {
                               height: 240,
                               child: Image.asset(
                                 driverImageAsset,
-                                fit: BoxFit.contain,    // show entire image
+                                fit: BoxFit.contain,
                                 alignment: Alignment.center,
                               ),
                             ),
@@ -118,6 +139,15 @@ class FoundDriverPage extends StatelessWidget {
                               rating: rating,
                               priceText: priceText,
                               buildStars: buildStars,
+                            ),
+                            const SizedBox(height: 12),
+                            // Show route context
+                            Text(
+                              'From: $pickup\nTo: $destination',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Colors.black54,
+                              ),
                             ),
                           ],
                         ),
@@ -136,7 +166,7 @@ class FoundDriverPage extends StatelessWidget {
                             child: Center(
                               child: Image.asset(
                                 driverImageAsset,
-                                fit: BoxFit.contain,   // show entire image
+                                fit: BoxFit.contain,
                                 alignment: Alignment.center,
                               ),
                             ),
@@ -145,13 +175,26 @@ class FoundDriverPage extends StatelessWidget {
                         const SizedBox(width: 18),
                         Expanded(
                           flex: 7,
-                          child: _DriverInfoPanel(
-                            driverName: driverName,
-                            carModel: carModel,
-                            traits: traits,
-                            rating: rating,
-                            priceText: priceText,
-                            buildStars: buildStars,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _DriverInfoPanel(
+                                driverName: driverName,
+                                carModel: carModel,
+                                traits: traits,
+                                rating: rating,
+                                priceText: priceText,
+                                buildStars: buildStars,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'From: $pickup\nTo: $destination',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -172,15 +215,7 @@ class FoundDriverPage extends StatelessWidget {
                   ),
                   _OutlinedPillButton(
                     label: 'Confirm',
-                    onTap: onConfirm ??
-                        () {
-                          // TODO: navigate to "Driver on the way" page
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Ride confirmed. Driver is on the way.'),
-                            ),
-                          );
-                        },
+                    onTap: onConfirm ?? _goToWaitDriver,
                   ),
                 ],
               ),
@@ -239,11 +274,7 @@ class _TopDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(
-        height: 0,
-        thickness: _stroke,
-        color: _ink,
-      ),
+      child: Divider(height: 0, thickness: _stroke, color: _ink),
     );
   }
 }

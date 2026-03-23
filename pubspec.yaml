@@ -71,6 +71,8 @@ flutter:
       - assets/images/CustomerProfilePic.png
       - assets/images/MapPicture.png
       - assets/images/DriverPicture.png
+      - assets/images/WaitDriver.png
+      - assets/images/Arrived.png
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
