@@ -39,8 +39,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
                 (driverData['totalEarnings'] as num?)?.toDouble() ?? 0.0;
             final totalTrips =
                 (driverData['totalTrips'] as num?)?.toInt() ?? 0;
-            final totalIncentives =
-                (driverData['totalIncentives'] as num?)?.toDouble() ?? 0.0;
             final cancellationRate =
                 (driverData['cancellationRate'] as num?)?.toDouble() ?? 0.0;
 
@@ -74,8 +72,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
                       _buildSummaryGrid(
                         totalEarnings: totalEarnings,
                         totalTrips: totalTrips,
-                        totalIncentives:
-                            DriverService.formatCurrency(totalIncentives),
                         cancellationRate:
                             '${cancellationRate.toStringAsFixed(0)}%',
                       ),
@@ -209,7 +205,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
   Widget _buildSummaryGrid({
     required double totalEarnings,
     required int totalTrips,
-    required String totalIncentives,
     required String cancellationRate,
   }) {
     return Column(
@@ -238,13 +233,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
               child: _buildSummaryCard(
                 'Cancellation Rate',
                 cancellationRate,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildSummaryCard(
-                'Total Incentives',
-                totalIncentives,
               ),
             ),
           ],

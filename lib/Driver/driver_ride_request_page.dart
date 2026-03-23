@@ -82,10 +82,10 @@ class DriverRideRequestPage extends StatelessWidget {
                                 request,
                               );
 
-                              if (docId != null && docId.isNotEmpty) {
-                                await DriverFirestoreService
-                                    .deletePendingRequest(docId);
-                              }
+                              // if (docId != null && docId.isNotEmpty) {
+                              //   await DriverFirestoreService
+                              //       .deletePendingRequest(docId);
+                              // }
 
                               if (context.mounted) {
                                 Navigator.pushReplacement(

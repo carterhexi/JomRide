@@ -12,7 +12,7 @@ class DriverFirestoreService {
         .snapshots();
   }
 
-  static Future<void> deletePendingRequest(String docId) async {
-    await pendingRequestsRef.doc(docId).delete();
-  }
+  // static Future<void> deletePendingRequest(String docId) async {
+  //   await pendingRequestsRef.doc(docId).delete();
+  // }
 }

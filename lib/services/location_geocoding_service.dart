@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class LocationGeocodingService {
-  static const String _apiKey = 'YOUR_GOOGLE_MAPS_API_KEY';
+  static const String _apiKey = 'AIzaSyAzFdUFNNgYKwTwqBEtmtiUKGhD3tu25I4';
 
   static Future<Map<String, double>> addressToLatLng(String address) async {
     final trimmed = address.trim();
