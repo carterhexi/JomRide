@@ -21,7 +21,6 @@ class DriverTripRouteSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        /// 🚗 ROUTE CARD
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(18),
@@ -49,11 +48,9 @@ class DriverTripRouteSection extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              /// 🔥 ROUTE VISUAL
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  /// LINE + DOT
                   Column(
                     children: [
                       _dot(primary),
@@ -68,7 +65,6 @@ class DriverTripRouteSection extends StatelessWidget {
 
                   const SizedBox(width: 12),
 
-                  /// TEXT
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,7 +83,6 @@ class DriverTripRouteSection extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        /// 💰 FARE CARD（重点）
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(20),
@@ -121,7 +116,6 @@ class DriverTripRouteSection extends StatelessWidget {
     );
   }
 
-  /// 🔹 Dot
   Widget _dot(Color color) {
     return Container(
       width: 12,
@@ -133,7 +127,6 @@ class DriverTripRouteSection extends StatelessWidget {
     );
   }
 
-  /// 🔹 Location text
   Widget _locationText(String title, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

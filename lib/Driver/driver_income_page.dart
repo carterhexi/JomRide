@@ -1,5 +1,3 @@
-// 来源你的原文件（已重构UI） :contentReference[oaicite:0]{index=0}
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +13,6 @@ class DriverIncomePage extends StatefulWidget {
 class _DriverIncomePageState extends State<DriverIncomePage> {
   String selectedTab = 'Daily';
 
-  /// 🎨 JomRide Colors
   static const primary = Color(0xFF2563EB);
   static const secondary = Color(0xFF4F46E5);
   static const accent = Color(0xFF06B6D4);
@@ -66,20 +63,13 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
                     children: [
                       _buildTopBar(context),
                       const SizedBox(height: 18),
-
-                      /// 🔥 HERO CARD（重点视觉）
                       _buildHero(totalEarnings),
                       const SizedBox(height: 16),
-
-                      /// 🔹 Tabs
                       _buildTabSelector(),
                       const SizedBox(height: 24),
-
-                      /// 🔹 Stats
                       _buildStats(totalTrips, cancellationRate),
                       const SizedBox(height: 26),
 
-                      /// 🔹 Breakdown
                       Text(
                         '$selectedTab Breakdown',
                         style: const TextStyle(
@@ -110,7 +100,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     );
   }
 
-  /// 🔹 Top Bar
   Widget _buildTopBar(BuildContext context) {
     return Row(
       children: [
@@ -140,7 +129,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     );
   }
 
-  /// 🔥 Hero Earnings Card
   Widget _buildHero(double earnings) {
     return Container(
       width: double.infinity,
@@ -179,7 +167,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     );
   }
 
-  /// 🔹 Tabs
   Widget _buildTabSelector() {
     final tabs = ['Daily', 'Weekly', 'Monthly'];
 
@@ -213,7 +200,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     );
   }
 
-  /// 🔹 Stats Row
   Widget _buildStats(int trips, double cancelRate) {
     return Row(
       children: [
@@ -265,7 +251,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     );
   }
 
-  /// 🔹 Breakdown Item
   Widget _buildItem(String label, String amount) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -312,8 +297,7 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
       ),
     );
   }
-
-  /// 🔹 Breakdown Logic（原封不动）
+  
   List<Map<String, String>> _buildBreakdown(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
     String tab,
