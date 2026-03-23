@@ -2,16 +2,16 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:mae_assignment/Customer/arrived_destination.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
+import 'package:mae_assignment/Customer/on_road.dart';
 
 class WaitDriverPage extends StatefulWidget {
   const WaitDriverPage({
     super.key,
-    required this.pickup,        // carried from FindRidesPage
-    required this.destination,   // carried from FindRidesPage
-    this.etaText,                // optional override
-    this.distanceText,           // optional override
-    this.balanceText = "RM1,000",
+    required this.pickup, // carried from FindRidesPage
+    required this.destination, // carried from FindRidesPage
+    this.etaText, // optional override
+    this.distanceText, // optional override
     this.onCancel,
     this.onNext,
   });
@@ -20,7 +20,6 @@ class WaitDriverPage extends StatefulWidget {
   final String destination;
   final String? etaText;
   final String? distanceText;
-  final String balanceText;
 
   final VoidCallback? onCancel;
   final VoidCallback? onNext;
@@ -45,8 +44,8 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
 
     // Generate random ETA & distance once when page opens (unless provided).
     final r = Random();
-    final randomMinutes = 3 + r.nextInt(8);          // 3..10
-    final randomKm = (1.0 + r.nextDouble() * 7.0);   // 1.0..8.0
+    final randomMinutes = 3 + r.nextInt(8); // 3..10
+    final randomKm = (1.0 + r.nextDouble() * 7.0); // 1.0..8.0
     _eta = widget.etaText ?? '$randomMinutes min';
     _distance = widget.distanceText ?? '${randomKm.toStringAsFixed(1)} km';
 
@@ -74,16 +73,15 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
     const double currentBalance = 1000.0;
     const double fareAmount = 15.0;
 
-    // Navigate to Arrived page carrying from/to so history can be recorded.
     (widget.onNext ??
         () {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => ArrivedDestinationPage(
+              builder: (_) => OnRoadPage(
+                pickup: widget.pickup,
+                destination: widget.destination,
                 currentBalance: currentBalance,
                 fareAmount: fareAmount,
-                from: widget.pickup,
-                to: widget.destination,
               ),
             ),
           );
@@ -147,7 +145,7 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
                 ),
               ),
 
-              // ETA and Distance (random unless overridden)
+              // ETA, Distance, and Route context
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: Column(
@@ -179,10 +177,12 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    // Context line to show the actual route
                     Text(
                       'From: ${widget.pickup} → To: ${widget.destination}',
-                      style: const TextStyle(fontSize: 14, color: Colors.black54),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.black54,
+                      ),
                     ),
                   ],
                 ),
@@ -201,7 +201,7 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar
+              // Bottom balance bar (reactive to UserStore)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -212,23 +212,26 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(color: _ink, fontSize: 16),
-                          children: [
-                            const TextSpan(
-                              text: 'Balance: ',
-                              style: TextStyle(color: Color(0xFF444444)),
-                            ),
-                            TextSpan(
-                              text: widget.balanceText,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: _ink,
+                      child: ValueListenableBuilder<UserData>(
+                        valueListenable: UserStore.user,
+                        builder: (_, data, __) => RichText(
+                          text: TextSpan(
+                            style: const TextStyle(color: _ink, fontSize: 16),
+                            children: [
+                              const TextSpan(
+                                text: 'Balance: ',
+                                style: TextStyle(color: Color(0xFF444444)),
                               ),
-                            ),
-                          ],
+                              TextSpan(
+                                text: data.balanceText,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: _ink,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

@@ -1,37 +1,10 @@
 // lib/Customer/customer_discounts.dart
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
-
-/// Simple voucher model returned to the caller when "Use" is tapped.
-class Voucher {
-  Voucher({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.expirationDate, // e.g., "March 3"
-    required this.type,           // 'free_ride' | 'flat'
-    this.amountRm = 0,            // only used for 'flat'
-    this.used = false,
-  });
-
-  final String id;
-  final String title;
-  final String description;
-  final String expirationDate;
-  final String type;   // 'free_ride' or 'flat'
-  final int amountRm;  // e.g., 5 => RM5 off (for 'flat')
-  bool used;
-}
+import 'package:mae_assignment/Customer/vouchers_store.dart';
 
 class CustomerDiscountsPage extends StatefulWidget {
-  const CustomerDiscountsPage({
-    super.key,
-    this.balanceTextOverride,            // optional: leave null to read from UserStore
-    this.initialVouchers,                // optional custom list; else default samples
-  });
-
-  final String? balanceTextOverride;
-  final List<Voucher>? initialVouchers;
+  const CustomerDiscountsPage({super.key});
 
   @override
   State<CustomerDiscountsPage> createState() => _CustomerDiscountsPageState();
@@ -41,55 +14,74 @@ class _CustomerDiscountsPageState extends State<CustomerDiscountsPage> {
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
 
-  late List<Voucher> _vouchers;
   int? _selectedIndex;
 
   @override
   void initState() {
     super.initState();
-    _vouchers = (widget.initialVouchers ??
-        <Voucher>[
-          Voucher(
-            id: 'free-1',
-            title: 'Free 1 ride!',
-            description:
-                'Have a ride without any charges, no matter the distance!',
-            expirationDate: 'March 3',
-            type: 'free_ride',
-          ),
-          Voucher(
-            id: 'flat-5',
-            title: 'RM5 Cash Voucher!',
-            description: 'Have a RM5 discount for any rides!',
-            expirationDate: 'March 5',
-            type: 'flat',
-            amountRm: 5,
-          ),
-        ]);
+    // Seed the two vouchers once per app run
+    VouchersStore.seedIfEmpty();
   }
 
-  void _onCancel() {
-    Navigator.of(context).maybePop();
+  void _onCancel() => Navigator.of(context).maybePop();
+
+  // --- Balance helpers (kept INSIDE this class; no top-level usage) ---
+  double _parseBalance(String text) {
+    final s = text.replaceAll('RM', '').replaceAll(',', '').trim();
+    return double.tryParse(s) ?? 0.0;
   }
 
-  void _onUse() {
+  String _formatBalance(double value) {
+    final rounded = value.round();
+    final str = rounded.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      final fromRight = str.length - i;
+      buf.write(str[i]);
+      if (fromRight > 1 && fromRight % 3 == 1) buf.write(',');
+    }
+    return 'RM${buf.toString()}';
+  }
+
+  /// Use the selected voucher:
+  /// - compute newBalance HERE (local scope)
+  /// - update UserStore
+  /// - remove voucher from VouchersStore so it disappears (and stays gone)
+  void _onUse(List<Voucher> currentList) {
     if (_selectedIndex == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Select a voucher to use')),
       );
       return;
     }
-    final v = _vouchers[_selectedIndex!];
-    if (v.used) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This voucher is already used')),
-      );
-      return;
-    }
 
-    // Mark locally and return to caller
-    setState(() => v.used = true);
-    Navigator.of(context).pop<Voucher>(v);
+    // 1) Read the selected voucher
+    final usedVoucher = currentList[_selectedIndex!];
+
+    // 2) Compute newBalance HERE (so it's in scope)
+    final user = UserStore.user.value;
+    final currentBal = _parseBalance(user.balanceText);
+    final double newBalance =
+        (currentBal + usedVoucher.amountRm).clamp(0, double.infinity);
+    final String newDisplay = _formatBalance(newBalance);
+
+    // 3) Update global user balance
+    UserStore.user.value = user.copyWith(balanceText: newDisplay);
+    UserStore.user.notifyListeners();
+
+    // 4) Remove voucher from the GLOBAL store
+    final next = List<Voucher>.from(currentList)..removeAt(_selectedIndex!);
+    VouchersStore.vouchers.value = next;
+    VouchersStore.vouchers.notifyListeners();
+
+    // Reset selection (list changed)
+    _selectedIndex = null;
+
+    // 5) Feedback + pop back
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Applied ${usedVoucher.title}. New balance: $newDisplay')),
+    );
+    Navigator.of(context).pop<Voucher>(usedVoucher);
   }
 
   @override
@@ -102,13 +94,13 @@ class _CustomerDiscountsPageState extends State<CustomerDiscountsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar: logo (left) + profile image (right)
+              // Top bar
               Row(
                 children: [
                   const _LogoImage(),
                   const Spacer(),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8), // allowed exception
+                    borderRadius: BorderRadius.circular(8),
                     child: Image.asset(
                       'assets/images/CustomerProfilePic.png',
                       height: 48,
@@ -118,11 +110,8 @@ class _CustomerDiscountsPageState extends State<CustomerDiscountsPage> {
                   ),
                 ],
               ),
-
-              // Divider under the top bar
               const _TopDivider(),
 
-              // Title
               const Text(
                 'Discounts',
                 style: TextStyle(
@@ -135,49 +124,58 @@ class _CustomerDiscountsPageState extends State<CustomerDiscountsPage> {
 
               const SizedBox(height: 12),
 
-              // Voucher list
               Expanded(
-                child: _vouchers.isEmpty
-                    ? const Center(
+                child: ValueListenableBuilder<List<Voucher>>(
+                  valueListenable: VouchersStore.vouchers,
+                  builder: (_, list, __) {
+                    if (list.isEmpty) {
+                      return const Center(
                         child: Text(
                           'No vouchers available.',
                           style: TextStyle(fontSize: 16, color: _ink),
                         ),
-                      )
-                    : ListView.separated(
-                        itemCount: _vouchers.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          final v = _vouchers[index];
-                          final selected = _selectedIndex == index;
-                          return _VoucherBubble(
-                            voucher: v,
-                            selected: selected,
-                            onTap: () => setState(() => _selectedIndex = index),
-                          );
-                        },
-                      ),
+                      );
+                    }
+                    return ListView.separated(
+                      itemCount: list.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final v = list[index];
+                        final selected = _selectedIndex == index;
+                        return _VoucherBubble(
+                          voucher: v,
+                          selected: selected,
+                          onTap: () => setState(() => _selectedIndex = index),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
 
               const SizedBox(height: 8),
 
-              // Bottom action row
+              // Bottom actions
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _OutlinedPillButton(label: 'Cancel', onTap: _onCancel),
-                  _OutlinedPillButton(label: 'Use', onTap: _onUse),
+                  ValueListenableBuilder<List<Voucher>>(
+                    valueListenable: VouchersStore.vouchers,
+                    builder: (_, list, __) => _OutlinedPillButton(
+                      label: 'Use',
+                      onTap: () => _onUse(list),
+                    ),
+                  ),
                 ],
               ),
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar (reactive to UserStore unless overridden)
+              // Bottom balance bar
               Container(
                 decoration: const BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: _ink, width: _stroke),
-                  ),
+                  border: Border(top: BorderSide(color: _ink, width: _stroke)),
                 ),
                 padding: const EdgeInsets.only(top: 10),
                 child: Row(
@@ -185,29 +183,25 @@ class _CustomerDiscountsPageState extends State<CustomerDiscountsPage> {
                     Expanded(
                       child: ValueListenableBuilder<UserData>(
                         valueListenable: UserStore.user,
-                        builder: (_, data, __) {
-                          final balanceText =
-                              widget.balanceTextOverride ?? data.balanceText;
-                          return RichText(
-                            text: TextSpan(
-                              style: const TextStyle(color: _ink, fontSize: 16),
-                              children: [
-                                const TextSpan(
-                                  text: 'Balance: ',
-                                  style: TextStyle(color: Color(0xFF444444)),
+                        builder: (_, data, __) => RichText(
+                          text: TextSpan(
+                            style: const TextStyle(color: _ink, fontSize: 16),
+                            children: [
+                              const TextSpan(
+                                text: 'Balance: ',
+                                style: TextStyle(color: Color(0xFF444444)),
+                              ),
+                              TextSpan(
+                                text: data.balanceText,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: _ink,
                                 ),
-                                TextSpan(
-                                  text: balanceText,
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w900,
-                                    color: _ink,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -221,7 +215,7 @@ class _CustomerDiscountsPageState extends State<CustomerDiscountsPage> {
   }
 }
 
-/// Voucher bubble in your outlined style
+/// Voucher bubble
 class _VoucherBubble extends StatelessWidget {
   const _VoucherBubble({
     required this.voucher,
@@ -239,7 +233,6 @@ class _VoucherBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected ? Colors.blueAccent : _ink;
-
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
@@ -254,7 +247,6 @@ class _VoucherBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Title (e.g., "Free 1 ride!")
               Text(
                 voucher.title,
                 style: const TextStyle(
@@ -264,27 +256,15 @@ class _VoucherBubble extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              // Description
               Text(
                 voucher.description,
                 style: const TextStyle(fontSize: 16, color: _ink),
               ),
               const SizedBox(height: 8),
-              // Expiration
               Text(
                 'Expiration Date: ${voucher.expirationDate}',
                 style: const TextStyle(fontSize: 14, color: Colors.black54),
               ),
-              const SizedBox(height: 6),
-              if (voucher.used)
-                const Text(
-                  'Used',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.redAccent,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
             ],
           ),
         ),
@@ -293,13 +273,10 @@ class _VoucherBubble extends StatelessWidget {
   }
 }
 
-/// Divider under top bar
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
-
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
-
   @override
   Widget build(BuildContext context) {
     return const Padding(
@@ -309,10 +286,8 @@ class _TopDivider extends StatelessWidget {
   }
 }
 
-/// Top-left logo image (plain)
 class _LogoImage extends StatelessWidget {
   const _LogoImage();
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -322,15 +297,11 @@ class _LogoImage extends StatelessWidget {
   }
 }
 
-/// Outlined pill button
 class _OutlinedPillButton extends StatelessWidget {
   const _OutlinedPillButton({required this.label, required this.onTap});
-
   final String label;
   final VoidCallback onTap;
-
   static const double _stroke = 3.0;
-
   @override
   Widget build(BuildContext context) {
     const _ink = Colors.black;

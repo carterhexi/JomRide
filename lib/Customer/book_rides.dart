@@ -1,6 +1,7 @@
 // lib/Customer/book_rides.dart
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/find_rides.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
 
 class BookRidesPage extends StatefulWidget {
   const BookRidesPage({super.key});
@@ -16,18 +17,10 @@ class _BookRidesPageState extends State<BookRidesPage> {
   final _pickupCtrl = TextEditingController();
   final _destCtrl = TextEditingController();
 
-  // Replace these later with Firebase values
-  final String userName = "Wong";
-  final String balanceText = "RM1,000";
-
   @override
   void dispose() {
-    _pickupCtrl
-      ..removeListener(() {})
-      ..dispose();
-    _destCtrl
-      ..removeListener(() {})
-      ..dispose();
+    _pickupCtrl.dispose();
+    _destCtrl.dispose();
     super.dispose();
   }
 
@@ -155,7 +148,7 @@ class _BookRidesPageState extends State<BookRidesPage> {
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar
+              // Bottom balance bar (reactive to UserStore)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -166,24 +159,29 @@ class _BookRidesPageState extends State<BookRidesPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(color: _ink, fontSize: 16),
-                          children: [
-                            const TextSpan(
-                              text: 'Balance: ',
-                              style: TextStyle(color: Color(0xFF444444)),
+                      child: ValueListenableBuilder<UserData>(
+                        valueListenable: UserStore.user,
+                        builder: (_, data, __) {
+                          return RichText(
+                            text: TextSpan(
+                              style: const TextStyle(color: _ink, fontSize: 16),
+                              children: [
+                                const TextSpan(
+                                  text: 'Balance: ',
+                                  style: TextStyle(color: Color(0xFF444444)),
+                                ),
+                                TextSpan(
+                                  text: data.balanceText,
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w900,
+                                    color: _ink,
+                                  ),
+                                ),
+                              ],
                             ),
-                            TextSpan(
-                              text: balanceText,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: _ink,
-                              ),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                     ),
                   ],

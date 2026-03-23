@@ -1,6 +1,7 @@
 // lib/Customer/found_driver.dart
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/wait_driver.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
 
 class FoundDriverPage extends StatelessWidget {
   const FoundDriverPage({
@@ -13,7 +14,6 @@ class FoundDriverPage extends StatelessWidget {
     required this.driverImageAsset,  // e.g., 'assets/images/DriverPicture.png'
     required this.pickup,            // carried from FindRidesPage
     required this.destination,       // carried from FindRidesPage
-    this.balanceText = "RM1,000",
     this.onCancel,
     this.onConfirm,
   });
@@ -28,7 +28,6 @@ class FoundDriverPage extends StatelessWidget {
   final List<String> traits;
   final String driverImageAsset;
 
-  final String balanceText;
   final VoidCallback? onCancel;
   final VoidCallback? onConfirm;
 
@@ -222,7 +221,7 @@ class FoundDriverPage extends StatelessWidget {
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar
+              // Bottom balance bar (reactive to UserStore)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -233,23 +232,26 @@ class FoundDriverPage extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(color: _ink, fontSize: 16),
-                          children: [
-                            const TextSpan(
-                              text: 'Balance: ',
-                              style: TextStyle(color: Color(0xFF444444)),
-                            ),
-                            TextSpan(
-                              text: balanceText,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: _ink,
+                      child: ValueListenableBuilder<UserData>(
+                        valueListenable: UserStore.user,
+                        builder: (_, data, __) => RichText(
+                          text: TextSpan(
+                            style: const TextStyle(color: _ink, fontSize: 16),
+                            children: [
+                              const TextSpan(
+                                text: 'Balance: ',
+                                style: TextStyle(color: Color(0xFF444444)),
                               ),
-                            ),
-                          ],
+                              TextSpan(
+                                text: data.balanceText,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: _ink,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

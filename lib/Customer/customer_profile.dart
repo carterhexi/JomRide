@@ -1,7 +1,10 @@
 // lib/Customer/customer_profile.dart
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/customer_edit_profile.dart';
-import 'package:mae_assignment/Customer/user_store.dart'; // uses your existing store path
+import 'package:mae_assignment/Customer/user_store.dart';
+import 'package:mae_assignment/Customer/rides_store.dart';
+import 'package:mae_assignment/Customer/vouchers_store.dart';
+import 'package:mae_assignment/main.dart'; // <-- entry widget (e.g., MyApp)
 
 class CustomerProfilePage extends StatefulWidget {
   const CustomerProfilePage({super.key});
@@ -15,10 +18,8 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
   static const _ink = Colors.black;
 
   Future<void> _openEdit() async {
-    // Read current values from the global store
     final data = UserStore.user.value;
 
-    // Open edit page with current values
     final updated = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
         builder: (_) => CustomerEditProfilePage(
@@ -31,7 +32,6 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
       ),
     );
 
-    // If user saved changes, write them back to the global store so all pages update
     if (updated != null) {
       final next = data.copyWith(
         name: (updated['name'] as String?)?.trim().isNotEmpty == true
@@ -40,7 +40,6 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
         email: (updated['email'] as String?)?.trim().isNotEmpty == true
             ? updated['email'] as String
             : data.email,
-        // If a new password string was provided, keep display masked in the store
         passwordMasked: (updated['newPassword'] as String?)?.isNotEmpty == true
             ? '*******'
             : data.passwordMasked,
@@ -49,10 +48,38 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
                 ? updated['profileImageAsset'] as String
                 : data.profileImageAsset,
       );
-
       UserStore.user.value = next;
-      UserStore.user.notifyListeners(); // notify all listeners (main page, etc.)
+      UserStore.user.notifyListeners();
     }
+  }
+
+  /// LOG OUT handler:
+  /// - (optional) clear in-memory stores so next session starts clean
+  /// - navigate to main.dart entry widget (MyApp)
+  void _handleLogout() {
+    // Optional: clear rides history
+    RidesStore.rides.value = <RideEntry>[];
+    RidesStore.rides.notifyListeners();
+
+    // Optional: clear vouchers (if you use the global vouchers store)
+    VouchersStore.vouchers.value = <Voucher>[];
+    VouchersStore.vouchers.notifyListeners();
+
+    // Optional: reset user store to defaults
+    UserStore.user.value = UserStore.user.value.copyWith(
+      name: 'Wong Zhi Xian',
+      email: 'wong@gmail.com',
+      passwordMasked: '*******',
+      balanceText: 'RM1,000',
+      profileImageAsset: 'assets/images/CustomerProfilePic.png',
+    );
+    UserStore.user.notifyListeners();
+
+    // Navigate back to main.dart entry (replace MyApp with your actual root widget if different)
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const MyApp()),
+      (route) => false,
+    );
   }
 
   @override
@@ -103,7 +130,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
 
               const SizedBox(height: 16),
 
-              // Details block (reactive to global store)
+              // Details block (reactive)
               Expanded(
                 child: SingleChildScrollView(
                   child: Padding(
@@ -132,7 +159,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
 
               const SizedBox(height: 8),
 
-              // Bottom action row: Back / Edit (outlined)
+              // Bottom action row: Back / Edit / Log out
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -144,12 +171,16 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
                     label: 'Edit',
                     onTap: _openEdit,
                   ),
+                  _OutlinedPillButton(
+                    label: 'Log out',
+                    onTap: _handleLogout,
+                  ),
                 ],
               ),
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar (reactive to global store)
+              // Bottom balance bar (reactive to UserStore)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -170,8 +201,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
                               children: [
                                 const TextSpan(
                                   text: 'Balance: ',
-                                  style:
-                                      TextStyle(color: Color(0xFF444444)),
+                                  style: TextStyle(color: Color(0xFF444444)),
                                 ),
                                 TextSpan(
                                   text: data.balanceText,
@@ -230,7 +260,7 @@ class _LogoImage extends StatelessWidget {
   }
 }
 
-/// One profile line like "Name: Wong Zhi Xian"
+/// One profile line like "Name: ..."
 class _ProfileLine extends StatelessWidget {
   const _ProfileLine({required this.label, required this.value});
 
@@ -256,7 +286,7 @@ class _ProfileLine extends StatelessWidget {
   }
 }
 
-/// Outlined pill button (Back / Edit)
+/// Outlined pill button (Back / Edit / Log out)
 class _OutlinedPillButton extends StatelessWidget {
   const _OutlinedPillButton({required this.label, required this.onTap});
 
