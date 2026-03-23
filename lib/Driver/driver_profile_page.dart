@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'driver_history_page.dart';
 import 'driver_service.dart';
+import 'driver_header.dart';
 
 class DriverProfilePage extends StatelessWidget {
   const DriverProfilePage({super.key});
@@ -66,12 +67,7 @@ class DriverProfilePage extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  _buildHeader(context),
-                  const SizedBox(height: 24),
-                  const CircleAvatar(
-                    radius: 42,
-                    child: Icon(Icons.person, size: 42),
-                  ),
+                  const DriverHeader(title: 'JomRide'),
                   const SizedBox(height: 12),
                   Text(
                     displayName,
@@ -175,25 +171,6 @@ class DriverProfilePage extends StatelessWidget {
           },
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          'JomRide',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        CircleAvatar(
-          radius: 22,
-          child: Icon(Icons.person),
-        ),
-      ],
     );
   }
 

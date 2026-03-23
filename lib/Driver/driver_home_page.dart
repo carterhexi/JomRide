@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'driver_firestore_service.dart';
 import 'driver_ride_request_page.dart';
 import 'driver_service.dart';
+import 'driver_header.dart';
 
 class DriverHomePage extends StatelessWidget {
   const DriverHomePage({super.key});
@@ -39,15 +40,7 @@ class DriverHomePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Driver Dashboard',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  const DriverHeader(title: 'JomRide'),
                   const SizedBox(height: 16),
                   _buildSummaryCards(
                     totalEarnings: totalEarnings,
@@ -143,25 +136,6 @@ class DriverHomePage extends StatelessWidget {
           },
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          'JomRide',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        CircleAvatar(
-          radius: 22,
-          child: Icon(Icons.person),
-        ),
-      ],
     );
   }
 

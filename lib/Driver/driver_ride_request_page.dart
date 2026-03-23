@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'driver_active_trip_service.dart';
 import 'driver_firestore_service.dart';
+import 'driver_header.dart';
 import 'driver_service.dart';
 import 'driver_trip_page.dart';
 
@@ -24,7 +25,10 @@ class DriverRideRequestPage extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              _buildHeader(context),
+              const DriverHeader(
+                title: 'JomRide',
+                showBackButton: true,
+              ),
               const SizedBox(height: 24),
               Container(
                 width: double.infinity,
@@ -113,30 +117,6 @@ class DriverRideRequestPage extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return Row(
-      children: [
-        IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new),
-        ),
-        const Expanded(
-          child: Text(
-            'JomRide',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        const CircleAvatar(
-          child: Icon(Icons.person),
-        ),
-      ],
     );
   }
 

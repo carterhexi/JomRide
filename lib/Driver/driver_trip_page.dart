@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'driver_active_trip_service.dart';
+import 'driver_header.dart';
 import 'driver_history_firestore_service.dart';
 import 'driver_history_page.dart';
 import 'driver_service.dart';
@@ -66,23 +67,26 @@ class DriverTripPage extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  _buildHeader(context),
+                  const DriverHeader(
+                    title: 'JomRide',
+                    showBackButton: true,
+                  ),
                   const SizedBox(height: 20),
                   Expanded(
                     child: SingleChildScrollView(
                       child: Column(
                         children: [
                           _buildRouteCard(
-                            trip['pickup'] ?? '',
-                            trip['dropoff'] ?? '',
+                            (trip['pickup'] as String?) ?? '-',
+                            (trip['dropoff'] as String?) ?? '-',
                             DriverService.formatCurrency(fare),
                           ),
                           const SizedBox(height: 16),
                           _buildMapPlaceholder(),
                           const SizedBox(height: 16),
                           _buildCustomerCard(
-                            trip['customerName'] ?? '',
-                            trip['phone'] ?? '',
+                            (trip['customerName'] as String?) ?? '-',
+                            (trip['phone'] as String?) ?? '-',
                           ),
                           const SizedBox(height: 16),
                           _buildActionButtons(
@@ -100,31 +104,6 @@ class DriverTripPage extends StatelessWidget {
           },
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return Row(
-      children: [
-        IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new),
-        ),
-        const Expanded(
-          child: Text(
-            'JomRide',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        const CircleAvatar(
-          radius: 22,
-          child: Icon(Icons.person),
-        ),
-      ],
     );
   }
 
@@ -300,8 +279,8 @@ class DriverTripPage extends StatelessWidget {
                 fare: (trip['fare'] as num?)?.toDouble() ?? 0.0,
               );
 
-              final docId = trip['docId'];
-              if (docId != null) {
+              final String? docId = trip['docId'] as String?;
+              if (docId != null && docId.isNotEmpty) {
                 await DriverActiveTripService.deleteActiveTrip(docId);
               }
 

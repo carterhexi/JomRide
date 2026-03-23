@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'driver_service.dart';
+import 'driver_header.dart';
 
 class DriverIncomePage extends StatefulWidget {
   const DriverIncomePage({super.key});
@@ -58,15 +59,7 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildHeader(),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'Income Overview',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      const DriverHeader(title: 'JomRide'),
                       const SizedBox(height: 16),
                       _buildTabSelector(),
                       const SizedBox(height: 20),
@@ -172,25 +165,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
 
     result.sort((a, b) => a['label']!.compareTo(b['label']!));
     return result;
-  }
-
-  Widget _buildHeader() {
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          'JomRide',
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        CircleAvatar(
-          radius: 22,
-          child: Icon(Icons.person),
-        ),
-      ],
-    );
   }
 
   Widget _buildTabSelector() {
