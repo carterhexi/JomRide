@@ -30,6 +30,28 @@ class StorageService {
     return await ref.getDownloadURL();
   }
 
+  static Future<String> uploadDriverProfileImage({
+    required String uid,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final ext = _safeExtension(fileName);
+
+    final ref = _storage
+        .ref()
+        .child('drivers')
+        .child(uid)
+        .child('profile')
+        .child('avatar.$ext');
+
+    final metadata = SettableMetadata(
+      contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
+    );
+
+    await ref.putData(bytes, metadata);
+    return await ref.getDownloadURL();
+  }
+
   static Future<void> deleteDriverDocument({
     required String uid,
     required String fileName,

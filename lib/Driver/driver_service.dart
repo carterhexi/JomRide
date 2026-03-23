@@ -53,6 +53,7 @@ class DriverService {
         'isOnline': false,
         'totalTrips': 0,
         'totalEarnings': 0.0,
+        'profileImageUrl': '',
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
@@ -83,6 +84,16 @@ class DriverService {
     await driverRef(uid).set({
       'totalTrips': FieldValue.increment(1),
       'totalEarnings': FieldValue.increment(fare),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  static Future<void> updateDriverProfileImage({
+    required String uid,
+    required String profileImageUrl,
+  }) async {
+    await driverRef(uid).set({
+      'profileImageUrl': profileImageUrl,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'driver_firestore_service.dart';
 import 'driver_ride_request_page.dart';
 import 'driver_service.dart';
-import 'driver_header.dart';
 
 class DriverHomePage extends StatelessWidget {
   const DriverHomePage({super.key});
@@ -15,9 +15,7 @@ class DriverHomePage extends StatelessWidget {
     if (uid == null) {
       return const Scaffold(
         body: SafeArea(
-          child: Center(
-            child: Text('No logged in driver'),
-          ),
+          child: Center(child: Text('No logged in driver')),
         ),
       );
     }
@@ -27,50 +25,38 @@ class DriverHomePage extends StatelessWidget {
       body: SafeArea(
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: DriverService.driverStream(uid),
-          builder: (context, driverSnapshot) {
-            final driverData = driverSnapshot.data?.data() ?? {};
+          builder: (context, snapshot) {
+            final data = snapshot.data?.data() ?? {};
 
-            final isOnline = driverData['isOnline'] as bool? ?? false;
+            final isOnline = data['isOnline'] as bool? ?? false;
             final totalEarnings =
-                (driverData['totalEarnings'] as num?)?.toDouble() ?? 0.0;
-            final totalTrips =
-                (driverData['totalTrips'] as num?)?.toInt() ?? 0;
-            final rating =
-                (driverData['rating'] as num?)?.toDouble() ?? 0.0;
+                (data['totalEarnings'] as num?)?.toDouble() ?? 0.0;
+            final totalTrips = (data['totalTrips'] as num?)?.toInt() ?? 0;
+            final rating = (data['rating'] as num?)?.toDouble() ?? 0.0;
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const DriverHeader(title: 'JomRide'),
-                  const SizedBox(height: 16),
-
-                  /// Summary Cards
-                  _buildSummaryCards(
+                  _buildTopBar(context),
+                  const SizedBox(height: 20),
+                  _buildSummary(
                     totalEarnings: totalEarnings,
                     totalTrips: totalTrips,
                     rating: rating,
                   ),
-
-                  const SizedBox(height: 24),
-
-                  /// Title
+                  const SizedBox(height: 28),
                   const Text(
-                    'New Ride Request',
+                    'New Ride Requests',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
+                      color: Color(0xFF334155),
                     ),
                   ),
-
                   const SizedBox(height: 12),
-
-                  /// 🔥 Working Status 控制
-                  if (!isOnline)
-                    _buildOfflineCard()
-                  else
-                    _buildPendingRequests(),
+                  if (!isOnline) _buildOfflineCard() else _buildPendingRequests(),
                 ],
               ),
             );
@@ -80,115 +66,38 @@ class DriverHomePage extends StatelessWidget {
     );
   }
 
-  /// 🟡 Offline UI
-  Widget _buildOfflineCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
+  Widget _buildTopBar(BuildContext context) {
+    return Row(
+      children: [
+        Image.asset(
+          'assets/images/JomRideLogo.png',
+          height: 40,
+        ),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: () async {
+            await FirebaseAuth.instance.signOut();
+            if (context.mounted) {
+              Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+            }
+          },
+          icon: const Icon(
+            Icons.logout,
+            color: Color(0xFF2563EB),
           ),
-        ],
-      ),
-      child: const Center(
-        child: Text(
-          'You are offline.\nTurn on Working Status to receive ride requests.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+          label: const Text(
+            'Logout',
+            style: TextStyle(
+              color: Color(0xFF2563EB),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 
-  /// 🟢 Pending Requests
-  Widget _buildPendingRequests() {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: DriverFirestoreService.pendingRequestsStream(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
-
-        if (snapshot.hasError) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Text(
-              'Failed to load pending requests',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          );
-        }
-
-        final docs = snapshot.data?.docs ?? [];
-
-        if (docs.isEmpty) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: const [
-                BoxShadow(
-                  blurRadius: 8,
-                  color: Colors.black12,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: const Center(
-              child: Text(
-                'No pending ride requests',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          );
-        }
-
-        return Column(
-          children: docs.map((doc) {
-            final request = {
-              ...doc.data(),
-              'docId': doc.id,
-            };
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _buildRequestCard(request),
-            );
-          }).toList(),
-        );
-      },
-    );
-  }
-
-  /// 📊 Summary Cards
-  Widget _buildSummaryCards({
+  Widget _buildSummary({
     required double totalEarnings,
     required int totalTrips,
     required double rating,
@@ -201,12 +110,13 @@ class DriverHomePage extends StatelessWidget {
               child: _SummaryCard(
                 title: "Today's Earnings",
                 value: DriverService.formatCurrency(totalEarnings),
+                highlight: true,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _SummaryCard(
-                title: 'Ride Completed',
+                title: 'Trips',
                 value: '$totalTrips',
               ),
             ),
@@ -214,93 +124,171 @@ class DriverHomePage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _SummaryCard(
-          title: 'Driver Rating',
-          value: rating > 0
-              ? '${rating.toStringAsFixed(1)} ★'
-              : '5.00 ★',
+          title: 'Rating',
+          value: rating > 0 ? '${rating.toStringAsFixed(1)} ★' : '5.00 ★',
           fullWidth: true,
         ),
       ],
     );
   }
 
-  /// 🚗 Request Card
-  Widget _buildRequestCard(Map<String, dynamic> request) {
-    return Builder(
-      builder: (context) {
-        return InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    DriverRideRequestPage(request: request),
-              ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.all(16),
+  Widget _buildOfflineCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Column(
+        children: [
+          Icon(
+            Icons.power_settings_new,
+            size: 40,
+            color: Color(0xFF94A3B8),
+          ),
+          SizedBox(height: 12),
+          Text(
+            'You are offline',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF334155),
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Turn on Working Status to receive ride requests',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.black54),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingRequests() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: DriverFirestoreService.pendingRequestsStream(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(30),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final docs = snapshot.data?.docs ?? [];
+
+        if (docs.isEmpty) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
-              boxShadow: const [
-                BoxShadow(
-                  blurRadius: 8,
-                  color: Colors.black12,
-                  offset: Offset(0, 3),
-                ),
-              ],
             ),
-            child: Row(
+            child: const Column(
               children: [
-                const CircleAvatar(
-                  radius: 24,
-                  child: Icon(Icons.person),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        (request['customerName'] as String?) ?? '-',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${request['pickup'] ?? '-'} → ${request['dropoff'] ?? '-'}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Colors.black54,
-                        ),
-                      ),
-                    ],
+                Icon(Icons.inbox, size: 40, color: Color(0xFF94A3B8)),
+                SizedBox(height: 10),
+                Text(
+                  'No ride requests available',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF334155),
                   ),
                 ),
-                const Icon(Icons.arrow_forward_ios, size: 18),
               ],
             ),
-          ),
+          );
+        }
+
+        return Column(
+          children: docs.map((doc) {
+            final request = {...doc.data(), 'docId': doc.id};
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _buildRequestCard(request, context),
+            );
+          }).toList(),
         );
       },
     );
   }
+
+  Widget _buildRequestCard(Map<String, dynamic> request, BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DriverRideRequestPage(request: request),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            const CircleAvatar(
+              radius: 24,
+              backgroundColor: Color(0xFF2563EB),
+              child: Icon(Icons.person, color: Colors.white),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    request['customerName'] ?? '-',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${request['pickup']} → ${request['dropoff']}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.arrow_forward_ios,
+              size: 18,
+              color: Color(0xFF94A3B8),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-/// 📦 Summary Card
 class _SummaryCard extends StatelessWidget {
   final String title;
   final String value;
   final bool fullWidth;
+  final bool highlight;
 
   const _SummaryCard({
     required this.title,
     required this.value,
     this.fullWidth = false,
+    this.highlight = false,
   });
 
   @override
@@ -309,32 +297,26 @@ class _SummaryCard extends StatelessWidget {
       width: fullWidth ? double.infinity : null,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: highlight ? const Color(0xFF2563EB) : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Colors.black54,
+              color: highlight ? Colors.white70 : Colors.black54,
             ),
           ),
           const SizedBox(height: 10),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
+              color: highlight ? Colors.white : const Color(0xFF334155),
             ),
           ),
         ],

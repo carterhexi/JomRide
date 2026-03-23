@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'driver_service.dart';
-import 'driver_header.dart';
 
 class DriverIncomePage extends StatefulWidget {
   const DriverIncomePage({super.key});
@@ -20,9 +20,7 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     if (uid == null) {
       return const Scaffold(
         body: SafeArea(
-          child: Center(
-            child: Text('No logged in driver'),
-          ),
+          child: Center(child: Text('No logged in driver')),
         ),
       );
     }
@@ -37,8 +35,7 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
 
             final totalEarnings =
                 (driverData['totalEarnings'] as num?)?.toDouble() ?? 0.0;
-            final totalTrips =
-                (driverData['totalTrips'] as num?)?.toInt() ?? 0;
+            final totalTrips = (driverData['totalTrips'] as num?)?.toInt() ?? 0;
             final cancellationRate =
                 (driverData['cancellationRate'] as num?)?.toDouble() ?? 0.0;
 
@@ -57,15 +54,16 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const DriverHeader(title: 'JomRide'),
-                      const SizedBox(height: 16),
-                      _buildTabSelector(),
+                      _buildTopBar(context),
                       const SizedBox(height: 20),
+                      _buildTabSelector(),
+                      const SizedBox(height: 24),
                       const Text(
                         'Earnings Overview',
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
+                          color: Color(0xFF334155),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -75,12 +73,13 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
                         cancellationRate:
                             '${cancellationRate.toStringAsFixed(0)}%',
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 28),
                       Text(
                         '$selectedTab Breakdown',
                         style: const TextStyle(
-                          fontSize: 18,
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
+                          color: Color(0xFF334155),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -104,6 +103,37 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildTopBar(BuildContext context) {
+    return Row(
+      children: [
+        Image.asset(
+          'assets/images/JomRideLogo.png',
+          height: 40,
+        ),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: () async {
+            await FirebaseAuth.instance.signOut();
+            if (context.mounted) {
+              Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+            }
+          },
+          icon: const Icon(
+            Icons.logout,
+            color: Color(0xFF2563EB),
+          ),
+          label: const Text(
+            'Logout',
+            style: TextStyle(
+              color: Color(0xFF2563EB),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -169,6 +199,7 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     return Row(
       children: tabs.map((tab) {
         final isSelected = selectedTab == tab;
+
         return Expanded(
           child: Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -181,16 +212,15 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
               child: Container(
                 height: 48,
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.black : Colors.white,
+                  color: isSelected ? const Color(0xFF2563EB) : Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.black12),
                 ),
                 child: Center(
                   child: Text(
                     tab,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : Colors.black,
+                      color: isSelected ? Colors.white : const Color(0xFF334155),
                     ),
                   ),
                 ),
@@ -215,62 +245,58 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
               child: _buildSummaryCard(
                 'Total Earnings',
                 DriverService.formatCurrency(totalEarnings),
+                highlight: true,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildSummaryCard(
-                'Number of Trips',
+                'Trips',
                 '$totalTrips',
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildSummaryCard(
-                'Cancellation Rate',
-                cancellationRate,
-              ),
-            ),
-          ],
+        _buildSummaryCard(
+          'Cancellation Rate',
+          cancellationRate,
+          fullWidth: true,
         ),
       ],
     );
   }
 
-  Widget _buildSummaryCard(String title, String value) {
+  Widget _buildSummaryCard(
+    String title,
+    String value, {
+    bool fullWidth = false,
+    bool highlight = false,
+  }) {
     return Container(
+      width: fullWidth ? double.infinity : null,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: highlight ? const Color(0xFF2563EB) : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Colors.black54,
+              color: highlight ? Colors.white70 : Colors.black54,
             ),
           ),
           const SizedBox(height: 10),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.bold,
+              color: highlight ? Colors.white : const Color(0xFF334155),
             ),
           ),
         ],
@@ -285,13 +311,6 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
-          ),
-        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -299,8 +318,9 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
+              color: Color(0xFF334155),
             ),
           ),
           Text(
@@ -308,6 +328,7 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
+              color: Color(0xFF334155),
             ),
           ),
         ],
@@ -318,19 +339,23 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
   Widget _buildEmptyBreakdown() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Center(
-        child: Text(
-          'No completed trip data',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+      child: const Column(
+        children: [
+          Icon(Icons.inbox, size: 40, color: Color(0xFF94A3B8)),
+          SizedBox(height: 10),
+          Text(
+            'No trips yet',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF334155),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

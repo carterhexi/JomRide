@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'driver_header.dart';
 
 class DriverSosPage extends StatefulWidget {
   const DriverSosPage({super.key});
@@ -9,229 +8,188 @@ class DriverSosPage extends StatefulWidget {
 }
 
 class _DriverSosPageState extends State<DriverSosPage> {
-  final TextEditingController _reasonController = TextEditingController();
-  String? _selectedReason;
-  bool _isSubmitted = false;
+  final TextEditingController _detailsController = TextEditingController();
 
   final List<String> _reasons = const [
-    'Unsafe passenger behavior',
-    'Road accident',
-    'Medical emergency',
+    'Passenger issue',
+    'Accident',
     'Vehicle breakdown',
+    'Unsafe location',
+    'Medical emergency',
     'Other',
   ];
 
+  String? _selectedReason;
+
   @override
   void dispose() {
-    _reasonController.dispose();
+    _detailsController.dispose();
     super.dispose();
   }
 
-  void _submitSos() {
-    final customReason = _reasonController.text.trim();
+  void _submitReport() {
+    final reason = _selectedReason ?? 'Emergency';
+    final details = _detailsController.text.trim();
 
-    if ((_selectedReason == null || _selectedReason!.isEmpty) &&
-        customReason.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select or enter an emergency reason'),
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Emergency Report Submitted'),
+        content: Text(
+          details.isEmpty
+              ? 'Reported reason: $reason\n\nEmergency report has been submitted.'
+              : 'Reported reason: $reason\n\nDetails: $details\n\nEmergency report has been submitted.',
         ),
-      );
-      return;
-    }
-
-    setState(() {
-      _isSubmitted = true;
-    });
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              Navigator.pop(context);
+            },
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool needsCustomText = _selectedReason == 'Other';
-
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              const DriverHeader(
-                title: 'SOS',
-                showBackButton: true,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                    const Spacer(),
+                    const Text(
+                      'SOS',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                    const Spacer(),
+                    const SizedBox(width: 48),
+                  ],
+                ),
               ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: _isSubmitted
-                      ? _buildSubmittedState()
-                      : _buildFormState(needsCustomText),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Emergency Report',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Select or enter the reason for this emergency report.',
+                      style: TextStyle(color: Colors.black54),
+                    ),
+                    const SizedBox(height: 20),
+                    DropdownButtonFormField<String>(
+                      value: _selectedReason,
+                      decoration: InputDecoration(
+                        labelText: 'Emergency Reason',
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      items: _reasons
+                          .map(
+                            (reason) => DropdownMenuItem(
+                              value: reason,
+                              child: Text(reason),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedReason = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _detailsController,
+                      maxLines: 5,
+                      decoration: InputDecoration(
+                        hintText: 'Additional details (optional)',
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7ED),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFF59E0B)),
+                      ),
+                      child: const Text(
+                        'If you are in immediate danger, please call 999 immediately.',
+                        style: TextStyle(
+                          color: Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red,
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        onPressed: _submitReport,
+                        child: const Text(
+                          'Submit Emergency Report',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildFormState(bool needsCustomText) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Emergency Report',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Select or enter the reason for this emergency report.',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.black54,
-            ),
-          ),
-          const SizedBox(height: 20),
-          DropdownButtonFormField<String>(
-            value: _selectedReason,
-            decoration: InputDecoration(
-              labelText: 'Emergency Reason',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            items: _reasons.map((reason) {
-              return DropdownMenuItem<String>(
-                value: reason,
-                child: Text(reason),
-              );
-            }).toList(),
-            onChanged: (value) {
-              setState(() {
-                _selectedReason = value;
-              });
-            },
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _reasonController,
-            minLines: 4,
-            maxLines: 6,
-            decoration: InputDecoration(
-              labelText: needsCustomText
-                  ? 'Describe the emergency'
-                  : 'Additional details (optional)',
-              alignLabelWithHint: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF3E0),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.orange.shade200),
-            ),
-            child: const Text(
-              'If you are in immediate danger, please call 999 immediately.',
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.black87,
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _submitSos,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(54),
-              ),
-              child: const Text('Submit Emergency Report'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSubmittedState() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          const CircleAvatar(
-            radius: 34,
-            child: Icon(Icons.warning_amber_rounded, size: 34),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Emergency report submitted',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Your emergency report has been recorded.\n'
-            'Please call 999 immediately if you are in immediate danger.\n'
-            'JomRide support has been notified.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 15,
-              color: Colors.black54,
-            ),
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-              child: const Text('Back'),
-            ),
-          ),
-        ],
       ),
     );
   }

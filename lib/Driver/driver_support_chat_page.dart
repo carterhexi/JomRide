@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'driver_header.dart';
 
 class DriverSupportChatPage extends StatefulWidget {
   const DriverSupportChatPage({super.key});
@@ -9,30 +8,23 @@ class DriverSupportChatPage extends StatefulWidget {
 }
 
 class _DriverSupportChatPageState extends State<DriverSupportChatPage> {
-  final TextEditingController _messageController = TextEditingController();
-  final List<_ChatMessage> _messages = [];
+  final TextEditingController _controller = TextEditingController();
+  final List<String> _messages = [];
 
   @override
   void dispose() {
-    _messageController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   void _sendMessage() {
-    final text = _messageController.text.trim();
+    final text = _controller.text.trim();
     if (text.isEmpty) return;
 
     setState(() {
-      _messages.add(
-        _ChatMessage(
-          text: text,
-          isMine: true,
-          time: TimeOfDay.now().format(context),
-        ),
-      );
+      _messages.add(text);
+      _controller.clear();
     });
-
-    _messageController.clear();
   }
 
   @override
@@ -42,11 +34,29 @@ class _DriverSupportChatPageState extends State<DriverSupportChatPage> {
       body: SafeArea(
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: DriverHeader(
-                title: 'Support Chat',
-                showBackButton: true,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const Spacer(),
+                  const Text(
+                    'Support Chat',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                  const Spacer(),
+                  const SizedBox(width: 48),
+                ],
               ),
             ),
             Expanded(
@@ -55,107 +65,63 @@ class _DriverSupportChatPageState extends State<DriverSupportChatPage> {
                       child: Text(
                         'No messages yet',
                         style: TextStyle(
-                          fontSize: 16,
                           color: Colors.black54,
+                          fontSize: 16,
                         ),
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.all(16),
                       itemCount: _messages.length,
                       itemBuilder: (context, index) {
-                        final message = _messages[index];
                         return Align(
-                          alignment: message.isMine
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
+                          alignment: Alignment.centerRight,
                           child: Container(
                             margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(12),
-                            constraints: const BoxConstraints(maxWidth: 280),
+                            padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: message.isMine
-                                  ? Colors.black
-                                  : Colors.white,
+                              color: const Color(0xFF2563EB),
                               borderRadius: BorderRadius.circular(16),
-                              boxShadow: const [
-                                BoxShadow(
-                                  blurRadius: 6,
-                                  color: Colors.black12,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  message.text,
-                                  style: TextStyle(
-                                    color: message.isMine
-                                        ? Colors.white
-                                        : Colors.black87,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  message.time,
-                                  style: TextStyle(
-                                    color: message.isMine
-                                        ? Colors.white70
-                                        : Colors.black45,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              _messages[index],
+                              style: const TextStyle(color: Colors.white),
                             ),
                           ),
                         );
                       },
                     ),
             ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    blurRadius: 6,
-                    color: Colors.black12,
-                    offset: Offset(0, -2),
-                  ),
-                ],
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
               child: Row(
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: _messageController,
-                      minLines: 1,
-                      maxLines: 4,
+                      controller: _controller,
                       decoration: InputDecoration(
                         hintText: 'Type your message...',
                         filled: true,
-                        fillColor: const Color(0xFFF7F7F7),
+                        fillColor: Colors.white,
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
+                          horizontal: 16,
+                          vertical: 14,
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(18),
                           borderSide: BorderSide.none,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: _sendMessage,
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(56, 52),
+                  const SizedBox(width: 12),
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: const Color(0xFF2563EB),
+                    child: IconButton(
+                      onPressed: _sendMessage,
+                      icon: const Icon(Icons.send, color: Colors.white),
                     ),
-                    child: const Icon(Icons.send),
                   ),
                 ],
               ),
@@ -165,16 +131,4 @@ class _DriverSupportChatPageState extends State<DriverSupportChatPage> {
       ),
     );
   }
-}
-
-class _ChatMessage {
-  final String text;
-  final bool isMine;
-  final String time;
-
-  _ChatMessage({
-    required this.text,
-    required this.isMine,
-    required this.time,
-  });
 }
