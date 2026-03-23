@@ -217,7 +217,7 @@ class DriverHomePage extends StatelessWidget {
           title: 'Driver Rating',
           value: rating > 0
               ? '${rating.toStringAsFixed(1)} ★'
-              : 'No rating yet',
+              : '5.00 ★',
           fullWidth: true,
         ),
       ],

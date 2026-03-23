@@ -45,7 +45,7 @@ class DriverProfileOverviewSection extends StatelessWidget {
         Text(
           rating > 0
               ? 'Rating: ${rating.toStringAsFixed(1)} ★'
-              : 'No rating yet',
+              : '5.00 ★',
           style: const TextStyle(
             fontSize: 15,
             color: Colors.black54,
