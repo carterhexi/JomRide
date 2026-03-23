@@ -10,7 +10,9 @@ class DriverProfileSafetySection extends StatelessWidget {
       builder: (_) => AlertDialog(
         title: const Text('Emergency Hotline'),
         content: const Text(
-          'For urgent emergencies, please contact:\n\n999\n\nUse this hotline for immediate emergency assistance.',
+          'For urgent emergencies, please contact:\n\n'
+          '999\n\n'
+          'Use this hotline for immediate emergency assistance.',
         ),
         actions: [
           TextButton(
@@ -28,7 +30,10 @@ class DriverProfileSafetySection extends StatelessWidget {
       builder: (_) => AlertDialog(
         title: const Text('Customer Support'),
         content: const Text(
-          'JomRide Support\n\nHotline: +60 3-1234 5678\nEmail: support@jomride.com\nHours: 8:00 AM - 10:00 PM',
+          'JomRide Support\n\n'
+          'Hotline: +60 3-1234 5678\n'
+          'Email: support@jomride.com\n'
+          'Hours: 8:00 AM - 10:00 PM',
         ),
         actions: [
           TextButton(
@@ -72,6 +77,7 @@ class DriverProfileSafetySection extends StatelessWidget {
           '- Keep your password private.\n'
           '- Do not share your login with others.\n'
           '- Log out from shared devices.\n'
+          '- Change your password regularly.\n'
           '- More advanced security features coming soon.',
         ),
         actions: [

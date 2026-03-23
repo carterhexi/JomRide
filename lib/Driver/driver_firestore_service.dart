@@ -25,6 +25,10 @@ class DriverFirestoreService {
       'fare': 25.0,
       'phone': '+60111111111',
       'status': 'pending',
+      'pickupLat': 3.1019,
+      'pickupLng': 101.7117,
+      'dropoffLat': 3.1181,
+      'dropoffLng': 101.6770,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }

@@ -34,6 +34,10 @@ class DriverActiveTripService {
       'duration': data['duration'] ?? '',
       'fare': (data['fare'] as num?)?.toDouble() ?? 0.0,
       'phone': data['phone'] ?? '',
+      'pickupLat': (data['pickupLat'] as num?)?.toDouble(),
+      'pickupLng': (data['pickupLng'] as num?)?.toDouble(),
+      'dropoffLat': (data['dropoffLat'] as num?)?.toDouble(),
+      'dropoffLng': (data['dropoffLng'] as num?)?.toDouble(),
       'date': data['date'] ?? 'Today',
       'createdAt': FieldValue.serverTimestamp(),
     });

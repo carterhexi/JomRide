@@ -34,8 +34,12 @@ class DriverHistoryFirestoreService {
       'duration': data['duration'] ?? '',
       'fare': (data['fare'] as num?)?.toDouble() ?? 0.0,
       'phone': data['phone'] ?? '',
+      'pickupLat': (data['pickupLat'] as num?)?.toDouble(),
+      'pickupLng': (data['pickupLng'] as num?)?.toDouble(),
+      'dropoffLat': (data['dropoffLat'] as num?)?.toDouble(),
+      'dropoffLng': (data['dropoffLng'] as num?)?.toDouble(),
       'status': status,
-      'date': Timestamp.now(), // 或你要存格式化字符串也可以
+      'date': Timestamp.now(),
       'createdAt': FieldValue.serverTimestamp(),
     });
   }

@@ -1,10 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
 import 'driver_active_trip_service.dart';
 import 'driver_header.dart';
 import 'driver_history_firestore_service.dart';
 import 'driver_history_page.dart';
 import 'driver_service.dart';
+import 'driver_sos_page.dart';
+import 'driver_support_chat_page.dart';
+import 'driver_trip_actions_section.dart';
+import 'driver_trip_customer_section.dart';
+import 'driver_trip_map_section.dart';
+import 'driver_trip_route_section.dart';
 
 class DriverTripPage extends StatelessWidget {
   const DriverTripPage({super.key});
@@ -63,6 +71,16 @@ class DriverTripPage extends StatelessWidget {
 
             final fare = (trip['fare'] as num?)?.toDouble() ?? 0.0;
 
+            final pickupLat = (trip['pickupLat'] as num?)?.toDouble();
+            final pickupLng = (trip['pickupLng'] as num?)?.toDouble();
+            final dropoffLat = (trip['dropoffLat'] as num?)?.toDouble();
+            final dropoffLng = (trip['dropoffLng'] as num?)?.toDouble();
+
+            final hasValidMapData = pickupLat != null &&
+                pickupLng != null &&
+                dropoffLat != null &&
+                dropoffLng != null;
+
             return Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -76,23 +94,86 @@ class DriverTripPage extends StatelessWidget {
                     child: SingleChildScrollView(
                       child: Column(
                         children: [
-                          _buildRouteCard(
-                            (trip['pickup'] as String?) ?? '-',
-                            (trip['dropoff'] as String?) ?? '-',
-                            DriverService.formatCurrency(fare),
+                          DriverTripRouteSection(
+                            pickup: (trip['pickup'] as String?) ?? '-',
+                            dropoff: (trip['dropoff'] as String?) ?? '-',
+                            fare: DriverService.formatCurrency(fare),
                           ),
                           const SizedBox(height: 16),
-                          _buildMapPlaceholder(),
+                          if (hasValidMapData)
+                            DriverTripMapSection(
+                              pickupLatLng: LatLng(pickupLat, pickupLng),
+                              dropoffLatLng: LatLng(dropoffLat, dropoffLng),
+                            )
+                          else
+                            Container(
+                              width: double.infinity,
+                              height: 220,
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade300,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: const Center(
+                                child: Text(
+                                  'Map data unavailable',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
                           const SizedBox(height: 16),
-                          _buildCustomerCard(
-                            (trip['customerName'] as String?) ?? '-',
-                            (trip['phone'] as String?) ?? '-',
+                          DriverTripCustomerSection(
+                            name: (trip['customerName'] as String?) ?? '-',
+                            phone: (trip['phone'] as String?) ?? '-',
                           ),
                           const SizedBox(height: 16),
-                          _buildActionButtons(
-                            context: context,
-                            trip: trip,
-                            uid: uid,
+                          DriverTripActionsSection(
+                            onCustomerSupport: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const DriverSupportChatPage(),
+                                ),
+                              );
+                            },
+                            onSos: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const DriverSosPage(),
+                                ),
+                              );
+                            },
+                            onCompleteTrip: () async {
+                              await DriverHistoryFirestoreService.addHistory(
+                                data: trip,
+                                status: 'completed',
+                              );
+
+                              await DriverService.incrementDriverStats(
+                                uid: uid,
+                                fare: (trip['fare'] as num?)?.toDouble() ?? 0.0,
+                              );
+
+                              final String? docId = trip['docId'] as String?;
+                              if (docId != null && docId.isNotEmpty) {
+                                await DriverActiveTripService.deleteActiveTrip(
+                                  docId,
+                                );
+                              }
+
+                              if (context.mounted) {
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const DriverHistoryPage(),
+                                  ),
+                                );
+                              }
+                            },
                           ),
                         ],
                       ),
@@ -103,230 +184,6 @@ class DriverTripPage extends StatelessWidget {
             );
           },
         ),
-      ),
-    );
-  }
-
-  Widget _buildRouteCard(String pickup, String dropoff, String fare) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Current Trip',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildInfoRow('Pickup Point', pickup),
-          const SizedBox(height: 12),
-          _buildInfoRow('Drop-off Point', dropoff),
-          const SizedBox(height: 12),
-          _buildInfoRow('Fare', fare),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMapPlaceholder() {
-    return Container(
-      width: double.infinity,
-      height: 220,
-      decoration: BoxDecoration(
-        color: Colors.grey.shade300,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.map, size: 48),
-            SizedBox(height: 8),
-            Text(
-              'Map Placeholder',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCustomerCard(String name, String phone) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            blurRadius: 8,
-            color: Colors.black12,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 26,
-            child: Icon(Icons.person),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  phone,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Colors.black54,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionButtons({
-    required BuildContext context,
-    required Map<String, dynamic> trip,
-    required String uid,
-  }) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Customer service contacted'),
-                    ),
-                  );
-                },
-                child: const Text('Customer Service'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Emergency support activated'),
-                    ),
-                  );
-                },
-                child: const Text('SOS'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-            ),
-            onPressed: () async {
-              await DriverHistoryFirestoreService.addHistory(
-                data: trip,
-                status: 'completed',
-              );
-
-              await DriverService.incrementDriverStats(
-                uid: uid,
-                fare: (trip['fare'] as num?)?.toDouble() ?? 0.0,
-              );
-
-              final String? docId = trip['docId'] as String?;
-              if (docId != null && docId.isNotEmpty) {
-                await DriverActiveTripService.deleteActiveTrip(docId);
-              }
-
-              if (context.mounted) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const DriverHistoryPage(),
-                  ),
-                );
-              }
-            },
-            child: const Text('Complete Trip'),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInfoRow(String title, String value) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7F7F7),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Colors.black54,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
       ),
     );
   }
