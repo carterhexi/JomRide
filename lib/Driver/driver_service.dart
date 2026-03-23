@@ -24,7 +24,9 @@ class DriverService {
     required String color,
     required String workingArea,
   }) async {
-    await driverRef(uid).set({
+    final doc = await driverRef(uid).get();
+
+    final data = {
       'uid': uid,
       'role': 'driver',
       'email': email,
@@ -34,12 +36,19 @@ class DriverService {
       'plateNumber': plateNumber,
       'color': color,
       'workingArea': workingArea,
-      'isOnline': true,
-      'totalTrips': 0,
-      'totalEarnings': 0.0,
       'updatedAt': FieldValue.serverTimestamp(),
-      'createdAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+
+    if (!doc.exists) {
+      data.addAll({
+        'isOnline': false,
+        'totalTrips': 0,
+        'totalEarnings': 0.0,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    await driverRef(uid).set(data, SetOptions(merge: true));
   }
 
   static Future<DocumentSnapshot<Map<String, dynamic>>> getDriverDoc(

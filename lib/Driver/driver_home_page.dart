@@ -32,7 +32,7 @@ class DriverHomePage extends StatelessWidget {
                 (driverData['totalEarnings'] as num?)?.toDouble() ?? 0.0;
             final totalTrips =
                 (driverData['totalTrips'] as num?)?.toInt() ?? 0;
-            final rating = (driverData['rating'] as num?)?.toDouble() ?? 4.9;
+            final rating = (driverData['rating'] as num?)?.toDouble() ?? 0.0;
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),

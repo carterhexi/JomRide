@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'driver_active_trip_service.dart';
 import 'driver_firestore_service.dart';
-import 'driver_history_firestore_service.dart';
 import 'driver_service.dart';
 import 'driver_trip_page.dart';
 
@@ -15,8 +14,8 @@ class DriverRideRequestPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fare = (request['fare'] as num).toDouble();
-    final String? docId = request['docId'];
+    final double fare = (request['fare'] as num?)?.toDouble() ?? 0.0;
+    final String? docId = request['docId'] as String?;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -45,13 +44,25 @@ class DriverRideRequestPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    _buildInfoRow('Customer Name', request['customerName']),
+                    _buildInfoRow(
+                      'Customer Name',
+                      (request['customerName'] as String?) ?? '-',
+                    ),
                     const SizedBox(height: 12),
-                    _buildInfoRow('Pickup Point', request['pickup']),
+                    _buildInfoRow(
+                      'Pickup Point',
+                      (request['pickup'] as String?) ?? '-',
+                    ),
                     const SizedBox(height: 12),
-                    _buildInfoRow('Drop-off Point', request['dropoff']),
+                    _buildInfoRow(
+                      'Drop-off Point',
+                      (request['dropoff'] as String?) ?? '-',
+                    ),
                     const SizedBox(height: 12),
-                    _buildInfoRow('Estimated Duration', request['duration']),
+                    _buildInfoRow(
+                      'Estimated Duration',
+                      (request['duration'] as String?) ?? '-',
+                    ),
                     const SizedBox(height: 12),
                     _buildInfoRow(
                       'Fare',
@@ -67,10 +78,9 @@ class DriverRideRequestPage extends StatelessWidget {
                                 request,
                               );
 
-                              if (docId != null) {
-                                await DriverFirestoreService.deletePendingRequest(
-                                  docId,
-                                );
+                              if (docId != null && docId.isNotEmpty) {
+                                await DriverFirestoreService
+                                    .deletePendingRequest(docId);
                               }
 
                               if (context.mounted) {
@@ -88,21 +98,8 @@ class DriverRideRequestPage extends StatelessWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () async {
-                              await DriverHistoryFirestoreService.addHistory(
-                                data: request,
-                                status: 'cancelled',
-                              );
-
-                              if (docId != null) {
-                                await DriverFirestoreService.deletePendingRequest(
-                                  docId,
-                                );
-                              }
-
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                              }
+                            onPressed: () {
+                              Navigator.pop(context);
                             },
                             child: const Text('Reject'),
                           ),
@@ -130,10 +127,15 @@ class DriverRideRequestPage extends StatelessWidget {
           child: Text(
             'JomRide',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
-        const CircleAvatar(child: Icon(Icons.person)),
+        const CircleAvatar(
+          child: Icon(Icons.person),
+        ),
       ],
     );
   }
@@ -149,9 +151,15 @@ class DriverRideRequestPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 13)),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 13),
+          ),
           const SizedBox(height: 6),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
         ],
       ),
     );

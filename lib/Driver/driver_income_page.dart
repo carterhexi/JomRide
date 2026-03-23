@@ -33,10 +33,15 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
           stream: DriverService.driverStream(uid),
           builder: (context, driverSnapshot) {
             final driverData = driverSnapshot.data?.data() ?? {};
+
             final totalEarnings =
                 (driverData['totalEarnings'] as num?)?.toDouble() ?? 0.0;
             final totalTrips =
                 (driverData['totalTrips'] as num?)?.toInt() ?? 0;
+            final totalIncentives =
+                (driverData['totalIncentives'] as num?)?.toDouble() ?? 0.0;
+            final cancellationRate =
+                (driverData['cancellationRate'] as num?)?.toDouble() ?? 0.0;
 
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: FirebaseFirestore.instance
@@ -76,8 +81,10 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
                       _buildSummaryGrid(
                         totalEarnings: totalEarnings,
                         totalTrips: totalTrips,
-                        totalIncentives: 'RM 0',
-                        cancellationRate: '0%',
+                        totalIncentives:
+                            DriverService.formatCurrency(totalIncentives),
+                        cancellationRate:
+                            '${cancellationRate.toStringAsFixed(0)}%',
                       ),
                       const SizedBox(height: 24),
                       Text(

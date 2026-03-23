@@ -1,14 +1,24 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class DriverActiveTripService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  static final FirebaseAuth _auth = FirebaseAuth.instance;
 
   static CollectionReference<Map<String, dynamic>> get activeTripRef =>
       _firestore.collection('driver_active_trip');
 
+  static String get currentDriverId {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw Exception('No logged-in user found');
+    }
+    return user.uid;
+  }
+
   static Stream<QuerySnapshot<Map<String, dynamic>>> activeTripStream() {
     return activeTripRef
-        .where('driverId', isEqualTo: 'driver_001')
+        .where('driverId', isEqualTo: currentDriverId)
         .limit(1)
         .snapshots();
   }
@@ -17,7 +27,7 @@ class DriverActiveTripService {
     await clearExistingActiveTrip();
 
     await activeTripRef.add({
-      'driverId': 'driver_001',
+      'driverId': currentDriverId,
       'customerName': data['customerName'] ?? '',
       'pickup': data['pickup'] ?? '',
       'dropoff': data['dropoff'] ?? '',
@@ -30,8 +40,9 @@ class DriverActiveTripService {
   }
 
   static Future<void> clearExistingActiveTrip() async {
-    final snapshot =
-        await activeTripRef.where('driverId', isEqualTo: 'driver_001').get();
+    final snapshot = await activeTripRef
+        .where('driverId', isEqualTo: currentDriverId)
+        .get();
 
     for (final doc in snapshot.docs) {
       await doc.reference.delete();
