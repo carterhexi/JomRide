@@ -55,10 +55,10 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Text(
-                          'Failed to load trip history',
-                          style: TextStyle(
+                          'Failed to load trip history: ${snapshot.error}',
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                           ),
@@ -78,7 +78,8 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
 
                   final filteredList = allHistory.where((item) {
                     if (selectedFilter == 'All') return true;
-                    return item['status'] == selectedFilter.toLowerCase();
+                    return (item['status'] ?? '').toString().toLowerCase() ==
+                        selectedFilter.toLowerCase();
                   }).toList();
 
                   return Column(
@@ -162,7 +163,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
     final Map<String, List<Map<String, dynamic>>> grouped = {};
 
     for (final item in filteredList) {
-      final date = item['date'] ?? 'Unknown';
+      final String date = _formatGroupDate(item['date'] ?? item['createdAt']);
       grouped.putIfAbsent(date, () => []).add(item);
     }
 
@@ -220,6 +221,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
   Widget _buildHistoryCard(Map<String, dynamic> item) {
     final isCompleted = item['status'] == 'completed';
     final fare = (item['fare'] as num?)?.toDouble() ?? 0.0;
+    final tripTime = _formatDetailDate(item['date'] ?? item['createdAt']);
 
     return Container(
       width: double.infinity,
@@ -239,7 +241,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            item['customerName'] ?? '',
+            (item['customerName'] ?? '').toString(),
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
@@ -247,10 +249,18 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${item['pickup']} → ${item['dropoff']}',
+            '${item['pickup'] ?? '-'} → ${item['dropoff'] ?? '-'}',
             style: const TextStyle(
               fontSize: 14,
               color: Colors.black54,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tripTime,
+            style: const TextStyle(
+              fontSize: 13,
+              color: Colors.black45,
             ),
           ),
           const SizedBox(height: 10),
@@ -276,7 +286,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  _formatStatus(item['status'] ?? ''),
+                  _formatStatus((item['status'] ?? '').toString()),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -296,5 +306,39 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
   String _formatStatus(String status) {
     if (status.isEmpty) return status;
     return status[0].toUpperCase() + status.substring(1);
+  }
+
+  String _formatGroupDate(dynamic value) {
+    final DateTime? dt = _toDateTime(value);
+    if (dt == null) return 'Unknown';
+
+    return '${dt.day}/${dt.month}/${dt.year}';
+  }
+
+  String _formatDetailDate(dynamic value) {
+    final DateTime? dt = _toDateTime(value);
+    if (dt == null) return 'Unknown time';
+
+    final hour = dt.hour.toString().padLeft(2, '0');
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '${dt.day}/${dt.month}/${dt.year} $hour:$minute';
+  }
+
+  DateTime? _toDateTime(dynamic value) {
+    if (value == null) return null;
+
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    if (value is String) {
+      return DateTime.tryParse(value);
+    }
+
+    return null;
   }
 }

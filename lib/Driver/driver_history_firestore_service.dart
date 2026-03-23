@@ -19,6 +19,7 @@ class DriverHistoryFirestoreService {
   static Stream<QuerySnapshot<Map<String, dynamic>>> historyStream() {
     return historyRef
         .where('driverId', isEqualTo: currentDriverId)
+        .orderBy('date', descending: true)
         .snapshots();
   }
 
@@ -38,8 +39,8 @@ class DriverHistoryFirestoreService {
       'pickupLng': (data['pickupLng'] as num?)?.toDouble(),
       'dropoffLat': (data['dropoffLat'] as num?)?.toDouble(),
       'dropoffLng': (data['dropoffLng'] as num?)?.toDouble(),
-      'status': status,
-      'date': Timestamp.now(),
+      'status': status.toLowerCase(),
+      'date': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
