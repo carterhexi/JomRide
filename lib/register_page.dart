@@ -90,7 +90,8 @@ class _RegisterPageState extends State<RegisterPage> {
     required String docType,
   }) async {
     final ext = fileName.split('.').last.toLowerCase();
-    final safeExt = (ext == 'jpg' || ext == 'jpeg' || ext == 'png') ? ext : 'jpg';
+    final safeExt =
+        (ext == 'jpg' || ext == 'jpeg' || ext == 'png') ? ext : 'jpg';
 
     final ref = FirebaseStorage.instance
         .ref()
@@ -127,8 +128,10 @@ class _RegisterPageState extends State<RegisterPage> {
       _errorMessage = null;
     });
 
+    UserCredential? credential;
+
     try {
-      final credential =
+      credential =
           await FirebaseAuth.instance.createUserWithEmailAndPassword(
         email: _email.text.trim(),
         password: _password.text.trim(),
@@ -191,6 +194,10 @@ class _RegisterPageState extends State<RegisterPage> {
         }
       });
     } catch (e) {
+      try {
+        await credential?.user?.delete();
+      } catch (_) {}
+
       setState(() {
         _errorMessage = 'Registration failed: $e';
       });
@@ -340,7 +347,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-
                 _buildTextField(
                   controller: _email,
                   label: 'Email',
@@ -384,7 +390,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   validatorMessage: 'Please enter your working area.',
                 ),
                 const SizedBox(height: 24),
-
                 const Text(
                   'Required Documents',
                   style: TextStyle(
@@ -399,7 +404,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFF3E0),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.orange.shade200),
+                    border: Border.all(color: Colors.orange),
                   ),
                   child: const Text(
                     'Reminder: Upload clear image files only (JPG, JPEG, PNG). '
@@ -411,7 +416,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
                 _buildDocumentPicker(
                   title: 'Driver License',
                   imageBytes: _driverLicenseBytes,
@@ -419,7 +423,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   onPick: () => _pickImage('driverLicense'),
                 ),
                 const SizedBox(height: 16),
-
                 _buildDocumentPicker(
                   title: 'Insurance',
                   imageBytes: _insuranceBytes,
@@ -427,7 +430,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   onPick: () => _pickImage('insurance'),
                 ),
                 const SizedBox(height: 16),
-
                 _buildDocumentPicker(
                   title: 'Vehicle Registration',
                   imageBytes: _vehicleRegistrationBytes,
@@ -435,7 +437,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   onPick: () => _pickImage('vehicleRegistration'),
                 ),
                 const SizedBox(height: 20),
-
                 if (_errorMessage != null) ...[
                   Container(
                     width: double.infinity,
@@ -455,7 +456,6 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                   const SizedBox(height: 16),
                 ],
-
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
