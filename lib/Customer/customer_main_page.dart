@@ -5,6 +5,7 @@ import 'package:mae_assignment/Customer/customer_profile.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
 import 'package:mae_assignment/Customer/rides_history.dart';
 import 'package:mae_assignment/Customer/customer_discount.dart';
+import 'package:mae_assignment/Customer/customer_topup.dart';
 
 class CustomerMainPage extends StatelessWidget {
   const CustomerMainPage({
@@ -173,9 +174,16 @@ class CustomerMainPage extends StatelessWidget {
                       ),
                     ),
                     // Circular "+" button
+
+                    // ...
                     InkWell(
                       onTap: () {
-                        // TODO: Top up / add funds action
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CustomerTopUpPage(),
+                          ),
+                        );
                       },
                       borderRadius: BorderRadius.circular(28),
                       child: Container(

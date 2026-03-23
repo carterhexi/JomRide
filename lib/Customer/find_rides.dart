@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/found_driver.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
 
 class FindRidesPage extends StatefulWidget {
   const FindRidesPage({
@@ -20,9 +21,6 @@ class FindRidesPage extends StatefulWidget {
 class _FindRidesPageState extends State<FindRidesPage> {
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
-
-  // Replace later with Firebase value if needed
-  final String balanceText = "RM1,000";
 
   // Simple animated dots for "Finding Drivers..."
   late Timer _timer;
@@ -145,7 +143,7 @@ class _FindRidesPageState extends State<FindRidesPage> {
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar
+              // Bottom balance bar (reactive to UserStore)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -156,23 +154,26 @@ class _FindRidesPageState extends State<FindRidesPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(color: _ink, fontSize: 16),
-                          children: [
-                            const TextSpan(
-                              text: 'Balance: ',
-                              style: TextStyle(color: Color(0xFF444444)),
-                            ),
-                            TextSpan(
-                              text: balanceText,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: _ink,
+                      child: ValueListenableBuilder<UserData>(
+                        valueListenable: UserStore.user,
+                        builder: (_, data, __) => RichText(
+                          text: TextSpan(
+                            style: const TextStyle(color: _ink, fontSize: 16),
+                            children: [
+                              const TextSpan(
+                                text: 'Balance: ',
+                                style: TextStyle(color: Color(0xFF444444)),
                               ),
-                            ),
-                          ],
+                              TextSpan(
+                                text: data.balanceText,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  color: _ink,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

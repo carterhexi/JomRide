@@ -7,10 +7,10 @@ import 'package:mae_assignment/Customer/rides_store.dart';
 class ArrivedDestinationPage extends StatefulWidget {
   const ArrivedDestinationPage({
     super.key,
-    required this.currentBalance,
-    required this.fareAmount,
-    required this.from,                 // pickup
-    required this.to,                   // destination
+    required this.currentBalance,   // kept for compatibility; not used for deduction
+    required this.fareAmount,       // should already include discounts
+    required this.from,
+    required this.to,
     this.userName = "Wong",
     this.onCancel,
     this.onDone,
@@ -18,13 +18,8 @@ class ArrivedDestinationPage extends StatefulWidget {
     this.arrivedImageAsset = 'assets/images/Arrived.png',
   });
 
-  /// Balance BEFORE deduction
-  final double currentBalance;
-
-  /// Fare to deduct
+  final double currentBalance; // not used for math now
   final double fareAmount;
-
-  /// Ride endpoints
   final String from;
   final String to;
 
@@ -44,55 +39,76 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
 
   int _rating = 0; // 0..5
 
-  double get _newBalance {
-    final v = widget.currentBalance - widget.fareAmount;
-    return v.isFinite ? (v < 0 ? 0 : v) : 0;
-    // Display only; store update happens in _handleDone()
+  // ------- Helpers for "RM1,000" <-> 1000.0 -------
+  double _parseBalance(String text) {
+    final s = text.replaceAll('RM', '').replaceAll(',', '').trim();
+    return double.tryParse(s) ?? 0.0;
   }
 
-  void _setRating(int value) => setState(() => _rating = value);
+  String _formatBalance(num value) {
+    final rounded = value.round();
+    final str = rounded.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      final fromRight = str.length - i;
+      buf.write(str[i]);
+      if (fromRight > 1 && fromRight % 3 == 1) buf.write(',');
+    }
+    return 'RM${buf.toString()}';
+  }
+  // -----------------------------------------------
+
+  void _setRating(int v) => setState(() => _rating = v);
 
   void _handleCancel() {
     (widget.onCancel ?? () => Navigator.of(context).maybePop())();
   }
 
   void _handleDone() {
-    // 1) Compute new balance and update the global UserStore
-    final newBalance =
-        (widget.currentBalance - widget.fareAmount).clamp(0, double.infinity);
-    final newDisplay = 'RM${newBalance.toStringAsFixed(0)}';
+    // ✅ Read the latest balance from UserStore, then deduct fareAmount
+    final user = UserStore.user.value;
+    final currentBal = _parseBalance(user.balanceText);
 
-    final currentUser = UserStore.user.value;
-    UserStore.user.value = currentUser.copyWith(balanceText: newDisplay);
+    // ✅ Define newBalance RIGHT HERE (in-scope)
+    final double newBalance =
+        (currentBal - widget.fareAmount).clamp(0, double.infinity);
+    final String newDisplay = _formatBalance(newBalance);
+
+    // Update UserStore so all pages refresh
+    UserStore.user.value = user.copyWith(balanceText: newDisplay);
     UserStore.user.notifyListeners();
 
-    // 2) Append this ride to the global rides history store
-    final completed = RideEntry(
+    // Append to ride history
+    final entry = RideEntry(
       date: DateTime.now(),
       from: widget.from,
       to: widget.to,
-      feeRm: widget.fareAmount.round(),                 // store as int like your mock
+      feeRm: widget.fareAmount.round(),
       ratingText: _rating > 0 ? 'Rated $_rating★' : 'No rating',
     );
-
-    final list = List<RideEntry>.from(RidesStore.rides.value)..add(completed);
-    list.sort((a, b) => b.date.compareTo(a.date));
-    RidesStore.rides.value = list;
+    final next = List<RideEntry>.from(RidesStore.rides.value)..add(entry);
+    next.sort((a, b) => b.date.compareTo(a.date));
+    RidesStore.rides.value = next;
     RidesStore.rides.notifyListeners();
 
-    // Optional: report the rating outward
     widget.onRatingSubmitted?.call(_rating);
 
-    // 3) Return to main page (clear the ride flow stack)
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const CustomerMainPage()),
-      (route) => false,
-    );
+    // Navigate to main (clear ride flow)
+    (widget.onDone ??
+        () => Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const CustomerMainPage()),
+              (route) => false,
+            ))();
   }
 
   @override
   Widget build(BuildContext context) {
-    final displayBalance = 'RM${_newBalance.toStringAsFixed(0)}';
+    // ✅ Compute the bottom preview INSIDE build using the LIVE store value
+    final user = UserStore.user.value;
+    final storeBalance = _parseBalance(user.balanceText);
+    final previewAfterFare =
+        (storeBalance - widget.fareAmount).clamp(0, double.infinity);
+    final displayBalance = _formatBalance(previewAfterFare);
 
     return Scaffold(
       backgroundColor: const Color(0xFFE9ECEF),
@@ -102,7 +118,7 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar: logo (left) + profile image (right)
+              // Top bar
               Row(
                 children: [
                   const _LogoImage(),
@@ -119,10 +135,8 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
                 ],
               ),
 
-              // Divider under top bar
               const _TopDivider(),
 
-              // Title
               const Text(
                 "You’ve arrived at your destination!",
                 style: TextStyle(
@@ -135,7 +149,7 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
 
               const SizedBox(height: 16),
 
-              // Center illustration (plain image, no border/rounding)
+              // Illustration
               Expanded(
                 child: Center(
                   child: Image.asset(
@@ -150,12 +164,10 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
 
               const SizedBox(height: 8),
 
-              // Rating prompt
+              // Rating
               const Text('Rate your driver:',
                   style: TextStyle(fontSize: 16, color: _ink)),
               const SizedBox(height: 6),
-
-              // 5-star rating
               Row(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: List.generate(5, (i) {
@@ -177,7 +189,7 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
 
               const SizedBox(height: 12),
 
-              // Bottom action row
+              // Actions
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -188,7 +200,7 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar (shows DEDUCTED balance preview)
+              // Bottom balance bar (preview uses latest store balance)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -208,7 +220,7 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
                               style: TextStyle(color: Color(0xFF444444)),
                             ),
                             TextSpan(
-                              text: displayBalance, // deducted preview
+                              text: displayBalance,
                               style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w900,
@@ -230,7 +242,7 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
   }
 }
 
-/// Divider under top bar
+/// Divider
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
 
@@ -246,7 +258,7 @@ class _TopDivider extends StatelessWidget {
   }
 }
 
-/// Top-left logo image (plain, no border)
+/// Logo
 class _LogoImage extends StatelessWidget {
   const _LogoImage();
 
