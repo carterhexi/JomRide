@@ -4,6 +4,7 @@ import 'package:mae_assignment/Customer/book_rides.dart';
 import 'package:mae_assignment/Customer/customer_profile.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
 import 'package:mae_assignment/Customer/rides_history.dart';
+import 'package:mae_assignment/Customer/customer_discount.dart';
 
 class CustomerMainPage extends StatelessWidget {
   const CustomerMainPage({
@@ -121,8 +122,13 @@ class CustomerMainPage extends StatelessWidget {
                   ActionTile(
                     icon: Icons.local_offer_outlined,
                     label: "Discounts",
-                    onTap: () {
-                      // TODO: Navigator.push to Discounts page
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const CustomerDiscountsPage(),
+                        ),
+                      );
                     },
                   ),
                 ],
