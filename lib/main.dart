@@ -5,16 +5,41 @@ import 'firebase_options.dart';
 import 'Customer/customer_main_page.dart';
 import 'Driver/driver_main_page.dart';
 import 'Driver/driver_service.dart';
+import 'Admin/admin_main_page.dart';
 import 'register_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // إنشاء حساب أدمن جديد عند تشغيل التطبيق لأول مرة
+  await _setupAdminAccount();
 
   runApp(const MyApp());
+}
+
+/// دالة لإنشاء حساب أدمن جديد في حال لم يكن موجوداً
+Future<void> _setupAdminAccount() async {
+  // ملاحظة: تم تغيير الإيميل لضمان إنشاء حساب جديد بكلمة مرور تعرفها
+  const String adminEmail = 'admin_new@jomride.com';
+  const String adminPassword = 'Admin1234';
+
+  try {
+    await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      email: adminEmail,
+      password: adminPassword,
+    );
+    print("SUCCESS: Admin account created: $adminEmail");
+  } on FirebaseAuthException catch (e) {
+    if (e.code == 'email-already-in-use') {
+      print("INFO: Admin account already exists.");
+    } else {
+      print("ERROR: ${e.message}");
+    }
+  } catch (e) {
+    print("ERROR: $e");
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -39,17 +64,11 @@ class MyApp extends StatelessWidget {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: const BorderSide(
-              color: Colors.black,
-              width: 3,
-            ),
+            borderSide: const BorderSide(color: Colors.black, width: 3),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(28),
-            borderSide: const BorderSide(
-              color: Colors.black,
-              width: 3.2,
-            ),
+            borderSide: const BorderSide(color: Colors.black, width: 3.2),
           ),
         ),
       ),
@@ -90,9 +109,20 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       final uid = credential.user?.uid;
+      final email = credential.user?.email ?? '';
 
       if (uid == null) {
         throw Exception('Missing uid');
+      }
+
+      // التحقق من أن المستخدم أدمن (تم إضافة الإيميل الجديد هنا أيضاً)
+      const adminEmails = ['admin@jomride.com', 'admin_new@jomride.com'];
+      if (adminEmails.contains(email.toLowerCase().trim())) {
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const AdminMainPage()),
+        );
+        return;
       }
 
       final driverDoc = await DriverService.getDriverDoc(uid);
@@ -101,15 +131,11 @@ class _LoginPageState extends State<LoginPage> {
 
       if (driverDoc.exists) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => const DriverMainPage(),
-          ),
+          MaterialPageRoute(builder: (_) => const DriverMainPage()),
         );
       } else {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => const CustomerMainPage(),
-          ),
+          MaterialPageRoute(builder: (_) => const CustomerMainPage()),
         );
       }
     } on FirebaseAuthException catch (e) {
@@ -126,9 +152,9 @@ class _LoginPageState extends State<LoginPage> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -142,11 +168,9 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _goToRegister() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const RegisterPage(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const RegisterPage()));
   }
 
   @override
@@ -158,10 +182,7 @@ class _LoginPageState extends State<LoginPage> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 24,
-              vertical: 24,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -244,10 +265,7 @@ class _LoginPageState extends State<LoginPage> {
                             width: double.infinity,
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                  color: ink,
-                                  width: 3,
-                                ),
+                                side: const BorderSide(color: ink, width: 3),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(28),
                                 ),
