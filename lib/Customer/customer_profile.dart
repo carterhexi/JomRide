@@ -28,6 +28,9 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
           passwordMasked: data.passwordMasked,
           balanceText: data.balanceText,
           profileImageAsset: data.profileImageAsset,
+          // NEW
+          customerId: data.customerId,
+          phone: data.phone,
         ),
       ),
     );
@@ -47,21 +50,25 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
             (updated['profileImageAsset'] as String?)?.isNotEmpty == true
                 ? updated['profileImageAsset'] as String
                 : data.profileImageAsset,
+        customerId: (updated['customerId'] as String?)?.trim().isNotEmpty == true
+            ? updated['customerId'] as String
+            : data.customerId,
+        phone: (updated['phone'] as String?)?.trim().isNotEmpty == true
+            ? updated['phone'] as String
+            : data.phone,
       );
       UserStore.user.value = next;
       UserStore.user.notifyListeners();
     }
   }
 
-  /// LOG OUT handler:
-  /// - (optional) clear in-memory stores so next session starts clean
-  /// - navigate to main.dart entry widget (MyApp)
+  /// LOG OUT handler
   void _handleLogout() {
     // Optional: clear rides history
     RidesStore.rides.value = <RideEntry>[];
     RidesStore.rides.notifyListeners();
 
-    // Optional: clear vouchers (if you use the global vouchers store)
+    // Optional: clear vouchers
     VouchersStore.vouchers.value = <Voucher>[];
     VouchersStore.vouchers.notifyListeners();
 
@@ -72,10 +79,12 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
       passwordMasked: '*******',
       balanceText: 'RM1,000',
       profileImageAsset: 'assets/images/CustomerProfilePic.png',
+      customerId: 'CUST-0001',
+      phone: '+60 12-345 6789',
     );
     UserStore.user.notifyListeners();
 
-    // Navigate back to main.dart entry (replace MyApp with your actual root widget if different)
+    // Navigate back to main.dart entry
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MyApp()),
       (route) => false,
@@ -142,6 +151,11 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _ProfileLine(label: 'Name', value: data.name),
+                            const SizedBox(height: 12),
+                            _ProfileLine(
+                                label: 'Customer ID', value: data.customerId),
+                            const SizedBox(height: 12),
+                            _ProfileLine(label: 'Phone', value: data.phone),
                             const SizedBox(height: 12),
                             _ProfileLine(label: 'E-mail', value: data.email),
                             const SizedBox(height: 12),

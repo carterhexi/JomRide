@@ -1,7 +1,7 @@
-// lib/Customer/book_rides.dart
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/find_rides.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
+import 'package:mae_assignment/Booking/customer_info_provider.dart';
 
 class BookRidesPage extends StatefulWidget {
   const BookRidesPage({super.key});
@@ -29,24 +29,40 @@ class _BookRidesPageState extends State<BookRidesPage> {
   }
 
   void _onConfirm() {
-    final pickup = _pickupCtrl.text.trim();
-    final dest = _destCtrl.text.trim();
+  final pickup = _pickupCtrl.text.trim();
+  final dest = _destCtrl.text.trim();
 
-    if (pickup.isEmpty || dest.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter both pickup and destination'),
-        ),
-      );
-      return;
-    }
-
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => FindRidesPage(pickup: pickup, destination: dest),
+  if (pickup.isEmpty || dest.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please enter both pickup and destination'),
       ),
     );
+    return;
   }
+
+  final user = UserStore.user.value;
+
+  final customerPayload = CustomerInfoProvider.fromValues(
+    customerId: user.customerId,
+    name: user.name,
+    phone: user.phone,
+    pickup: pickup,
+    dropoff: dest,
+    bookingTime: DateTime.now().toUtc(),
+    bookingTimeIso: true,
+  );
+
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => FindRidesPage(
+        pickup: pickup,
+        destination: dest,
+        bookingData: customerPayload,
+      ),
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -206,11 +222,7 @@ class _TopDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(
-        height: 0,
-        thickness: _stroke,
-        color: _ink,
-      ),
+      child: Divider(height: 0, thickness: _stroke, color: _ink),
     );
   }
 }
@@ -223,10 +235,7 @@ class _LogoImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 53, // adjust 48–60 to taste
-      child: Image.asset(
-        'assets/images/JomRideLogo.png',
-        fit: BoxFit.contain,
-      ),
+      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
     );
   }
 }

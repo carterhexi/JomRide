@@ -3,16 +3,20 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/found_driver.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
+import 'package:mae_assignment/Booking/customer_info_provider.dart';
+import 'package:mae_assignment/services/route_summary_service.dart';
 
 class FindRidesPage extends StatefulWidget {
   const FindRidesPage({
     super.key,
     required this.pickup,
     required this.destination,
+    required this.bookingData, // <--- NEW
   });
 
   final String pickup;
   final String destination;
+  final Map<String, dynamic> bookingData; // <--- NEW
 
   @override
   State<FindRidesPage> createState() => _FindRidesPageState();
@@ -51,19 +55,58 @@ class _FindRidesPageState extends State<FindRidesPage> {
     Navigator.of(context).maybePop();
   }
 
-  void _onConfirm() {
+  void _onConfirm() async {
+    // Default text in case we can't compute
+    String priceText = 'RM15';
+
+    try {
+      // Try to read coordinates from bookingData (add them in book_rides.dart; see step 3)
+      final oLat = (widget.bookingData['originLat'] as num?)?.toDouble();
+      final oLng = (widget.bookingData['originLng'] as num?)?.toDouble();
+      final dLat = (widget.bookingData['destinationLat'] as num?)?.toDouble();
+      final dLng = (widget.bookingData['destinationLng'] as num?)?.toDouble();
+
+      if (oLat != null && oLng != null && dLat != null && dLng != null) {
+        final summary = await RouteSummaryService.computeRoute(
+          originLat: oLat,
+          originLng: oLng,
+          destinationLat: dLat,
+          destinationLng: dLng,
+        );
+
+        final fare = (summary['fare'] as num?)?.toDouble();
+        if (fare != null) {
+          priceText = 'RM${fare.toStringAsFixed(2)}';
+        }
+
+        // (Optional) If later you want ETA/distance on next pages:
+        // final etaText = summary['durationText'] as String?;          // e.g., "14 mins"
+        // final distanceMeters = (summary['distanceMeters'] as num?)?.toDouble() ?? 0.0;
+        // final distanceKm = (distanceMeters / 1000.0).toStringAsFixed(1); // e.g., "5.3"
+        // You could pass these to WaitDriverPage or store in bookingData if needed.
+      }
+    } catch (e) {
+      // Keep fallback priceText if API call fails
+      // Optionally show a snack bar if you want:
+      // ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not compute fare: $e')));
+    }
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => FoundDriverPage(
           driverName: 'Ali Mohammad',
           carModel: 'Proton Axia',
           rating: 5.0,
-          priceText: 'RM15',
+          priceText: priceText,
           traits: const ['Friendly', 'Talkative'],
           driverImageAsset: 'assets/images/DriverPicture.png',
-          // pass along the route context so later pages can log to history
+
+          // Existing route context
           pickup: widget.pickup,
           destination: widget.destination,
+
+          // Forward the full booking payload (customerId, name, phone, pickup, dropoff, bookingTime, + coords if present)
+          bookingData: widget.bookingData,
         ),
       ),
     );
@@ -71,6 +114,12 @@ class _FindRidesPageState extends State<FindRidesPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Optional: pretty booking time for display (if you want)
+    final prettyTime = CustomerInfoProvider.getBookingTime(
+      widget.bookingData,
+      iso: false, // e.g., "23 Mar 2026, 10:12 PM"
+    );
+
     return Scaffold(
       backgroundColor: const Color(0xFFE9ECEF),
       body: SafeArea(
@@ -111,9 +160,10 @@ class _FindRidesPageState extends State<FindRidesPage> {
                 ),
               ),
 
-              // Show pickup/destination context
+              // Show pickup/destination context (+ optional time)
               Text(
-                'From: ${widget.pickup}\nTo: ${widget.destination}',
+                'From: ${widget.pickup}\nTo: ${widget.destination}'
+                '${prettyTime.isNotEmpty ? '\nBooked: $prettyTime' : ''}',
                 style: const TextStyle(fontSize: 14, color: Colors.black54),
               ),
               const SizedBox(height: 12),
@@ -125,7 +175,8 @@ class _FindRidesPageState extends State<FindRidesPage> {
                     'assets/images/MapPicture.png',
                     width: 300,
                     height: 290,
-                    fit: BoxFit.cover, // change to BoxFit.contain for no cropping
+                    fit: BoxFit
+                        .cover, // change to BoxFit.contain for no cropping
                   ),
                 ),
               ),
@@ -199,11 +250,7 @@ class _TopDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(
-        height: 0,
-        thickness: _stroke,
-        color: _ink,
-      ),
+      child: Divider(height: 0, thickness: _stroke, color: _ink),
     );
   }
 }
@@ -216,10 +263,7 @@ class _LogoImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 53,
-      child: Image.asset(
-        'assets/images/JomRideLogo.png',
-        fit: BoxFit.contain,
-      ),
+      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
     );
   }
 }

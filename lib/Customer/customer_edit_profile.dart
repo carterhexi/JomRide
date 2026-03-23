@@ -8,7 +8,7 @@ class CustomerEditProfilePage extends StatefulWidget {
     required this.email,
     required this.passwordMasked, // initial masked string like "*******"
     this.profileImageAsset = 'assets/images/CustomerProfilePic.png',
-    this.balanceText = 'RM1,000',
+    this.balanceText = 'RM1,000', required String phone, required String customerId,
   });
 
   final String name;

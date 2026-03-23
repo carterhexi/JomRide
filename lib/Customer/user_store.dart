@@ -2,18 +2,24 @@
 import 'package:flutter/foundation.dart';
 
 class UserData {
-  String name;
-  String email;
-  String passwordMasked; // display only (never store real password in plaintext)
-  String balanceText;    // e.g., "RM1,000"
-  String profileImageAsset;
+  final String name;
+  final String email;
+  final String passwordMasked;
+  final String balanceText;
+  final String profileImageAsset;
 
-  UserData({
+  // NEW
+  final String customerId;
+  final String phone;
+
+  const UserData({
     required this.name,
     required this.email,
     required this.passwordMasked,
     required this.balanceText,
     required this.profileImageAsset,
+    required this.customerId, // NEW
+    required this.phone,      // NEW
   });
 
   UserData copyWith({
@@ -22,6 +28,8 @@ class UserData {
     String? passwordMasked,
     String? balanceText,
     String? profileImageAsset,
+    String? customerId, // NEW
+    String? phone,      // NEW
   }) {
     return UserData(
       name: name ?? this.name,
@@ -29,19 +37,23 @@ class UserData {
       passwordMasked: passwordMasked ?? this.passwordMasked,
       balanceText: balanceText ?? this.balanceText,
       profileImageAsset: profileImageAsset ?? this.profileImageAsset,
+      customerId: customerId ?? this.customerId, // NEW
+      phone: phone ?? this.phone,                 // NEW
     );
   }
 }
 
 class UserStore {
-  // Global reactive state
   static final ValueNotifier<UserData> user = ValueNotifier<UserData>(
-    UserData(
+    const UserData(
       name: 'Wong Zhi Xian',
       email: 'wong@gmail.com',
       passwordMasked: '*******',
       balanceText: 'RM1,000',
       profileImageAsset: 'assets/images/CustomerProfilePic.png',
+      // NEW defaults
+      customerId: 'CUST-0001',
+      phone: '+60 12-345 6789',
     ),
   );
 }

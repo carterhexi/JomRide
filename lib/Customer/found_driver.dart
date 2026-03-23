@@ -2,30 +2,46 @@
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/wait_driver.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
+import 'package:mae_assignment/Booking/driver_info_provider.dart';
 
 class FoundDriverPage extends StatelessWidget {
   const FoundDriverPage({
     super.key,
-    required this.driverName,
-    required this.carModel,
-    required this.rating,            // 0.0–5.0
-    required this.priceText,         // e.g., "RM15"
-    required this.traits,            // e.g., ["Friendly", "Talkative"]
-    required this.driverImageAsset,  // e.g., 'assets/images/DriverPicture.png'
-    required this.pickup,            // carried from FindRidesPage
-    required this.destination,       // carried from FindRidesPage
+    // Route context
+    required this.pickup,
+    required this.destination,
+    required this.bookingData,
+
+    // NEW: preferred way — pass raw driver data (map from backend/API)
+    this.driverData,
+
+    // Backward-compatible fields (optional now)
+    this.driverName,
+    this.carModel,
+    this.rating,            // 0.0–5.0
+    this.traits,            // e.g., ["Friendly", "Talkative"]
+    this.priceText = 'RM15',
+    this.driverImageAsset = 'assets/images/DriverPicture.png',
+
     this.onCancel,
     this.onConfirm,
   });
 
+  // Route context
   final String pickup;
   final String destination;
+  final Map<String, dynamic> bookingData;
 
-  final String driverName;
-  final String carModel;
-  final double rating;
+  /// NEW: raw driver data (if you pass this, we will use DriverInfoProvider to normalize it)
+  final Map<String, dynamic>? driverData;
+
+  /// Backward-compatible props (used if driverData is null)
+  final String? driverName;
+  final String? carModel;
+  final double? rating;
+  final List<String>? traits;
+
   final String priceText;
-  final List<String> traits;
   final String driverImageAsset;
 
   final VoidCallback? onCancel;
@@ -36,6 +52,35 @@ class FoundDriverPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ------- Resolve driver info -------
+    String resolvedName;
+    String resolvedCar;
+    double resolvedRating;
+    List<String> resolvedTraits;
+    String resolvedTraitSingle; // from provider's random trait
+
+    if (driverData != null) {
+      // Use provider to normalize
+      final normalized = DriverInfoProvider.buildDriverInfo(driverData!);
+      resolvedName = (normalized['driverName'] as String?) ?? 'Unknown';
+      resolvedCar  = (normalized['carModel'] as String?) ?? 'Unknown';
+      resolvedRating = (normalized['rating'] as num?)?.toDouble() ?? 0.0;
+
+      // If you want a single trait (provider returns one random trait)
+      resolvedTraitSingle = (normalized['trait'] as String?) ?? '';
+      // Present traits list: keep existing if provided; else use single trait
+      resolvedTraits = (traits != null && traits!.isNotEmpty)
+          ? traits!
+          : (resolvedTraitSingle.isNotEmpty ? [resolvedTraitSingle] : <String>[]);
+    } else {
+      // Fallback to old parameters
+      resolvedName = driverName ?? 'Unknown';
+      resolvedCar  = carModel ?? 'Unknown';
+      resolvedRating = rating ?? 0.0;
+      resolvedTraits = traits ?? const <String>[];
+      resolvedTraitSingle = '';
+    }
+
     Widget buildStars(double value) {
       final full = value.floor();
       final half = (value - full) >= 0.5;
@@ -59,7 +104,7 @@ class FoundDriverPage extends StatelessWidget {
           builder: (_) => WaitDriverPage(
             pickup: pickup,
             destination: destination,
-            // (eta/distance optional; page generates random values if not provided)
+            // If you later want to forward bookingData, add it to WaitDriverPage constructor
           ),
         ),
       );
@@ -115,6 +160,15 @@ class FoundDriverPage extends StatelessWidget {
                   builder: (context, c) {
                     final isNarrow = c.maxWidth < 560;
 
+                    final infoPanel = _DriverInfoPanel(
+                      driverName: resolvedName,
+                      carModel: resolvedCar,
+                      traits: resolvedTraits,
+                      rating: resolvedRating,
+                      priceText: priceText,
+                      buildStars: buildStars,
+                    );
+
                     if (isNarrow) {
                       // Vertical layout on narrow screens
                       return SingleChildScrollView(
@@ -131,14 +185,7 @@ class FoundDriverPage extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 14),
-                            _DriverInfoPanel(
-                              driverName: driverName,
-                              carModel: carModel,
-                              traits: traits,
-                              rating: rating,
-                              priceText: priceText,
-                              buildStars: buildStars,
-                            ),
+                            infoPanel,
                             const SizedBox(height: 12),
                             // Show route context
                             Text(
@@ -177,14 +224,7 @@ class FoundDriverPage extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _DriverInfoPanel(
-                                driverName: driverName,
-                                carModel: carModel,
-                                traits: traits,
-                                rating: rating,
-                                priceText: priceText,
-                                buildStars: buildStars,
-                              ),
+                              infoPanel,
                               const SizedBox(height: 12),
                               Text(
                                 'From: $pickup\nTo: $destination',
