@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'Driver/driver_main_page.dart';
 import 'Driver/driver_service.dart';
+import 'services/storage_service.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -83,31 +84,6 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
-  Future<String> _uploadDocument({
-    required String uid,
-    required Uint8List bytes,
-    required String fileName,
-    required String docType,
-  }) async {
-    final ext = fileName.split('.').last.toLowerCase();
-    final safeExt =
-        (ext == 'jpg' || ext == 'jpeg' || ext == 'png') ? ext : 'jpg';
-
-    final ref = FirebaseStorage.instance
-        .ref()
-        .child('drivers')
-        .child(uid)
-        .child('documents')
-        .child('$docType.$safeExt');
-
-    final metadata = SettableMetadata(
-      contentType: safeExt == 'png' ? 'image/png' : 'image/jpeg',
-    );
-
-    await ref.putData(bytes, metadata);
-    return ref.getDownloadURL();
-  }
-
   Future<void> _registerDriver() async {
     FocusScope.of(context).unfocus();
 
@@ -139,21 +115,21 @@ class _RegisterPageState extends State<RegisterPage> {
 
       final uid = credential.user!.uid;
 
-      final driverLicenseUrl = await _uploadDocument(
+      final driverLicenseUrl = await StorageService.uploadDriverDocument(
         uid: uid,
         bytes: _driverLicenseBytes!,
         fileName: _driverLicenseName ?? 'driver_license.jpg',
         docType: 'driver_license',
       );
 
-      final insuranceUrl = await _uploadDocument(
+      final insuranceUrl = await StorageService.uploadDriverDocument(
         uid: uid,
         bytes: _insuranceBytes!,
         fileName: _insuranceName ?? 'insurance.jpg',
         docType: 'insurance',
       );
 
-      final vehicleRegistrationUrl = await _uploadDocument(
+      final vehicleRegistrationUrl = await StorageService.uploadDriverDocument(
         uid: uid,
         bytes: _vehicleRegistrationBytes!,
         fileName: _vehicleRegistrationName ?? 'vehicle_registration.jpg',
