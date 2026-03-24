@@ -4,7 +4,7 @@ import 'driver_firestore_service.dart';
 import 'driver_service.dart';
 import 'driver_trip_page.dart';
 
-class DriverRideRequestPage extends StatelessWidget {
+class DriverRideRequestPage extends StatefulWidget {
   final Map<String, dynamic> request;
 
   const DriverRideRequestPage({
@@ -12,38 +12,96 @@ class DriverRideRequestPage extends StatelessWidget {
     required this.request,
   });
 
+  @override
+  State<DriverRideRequestPage> createState() => _DriverRideRequestPageState();
+}
+
+class _DriverRideRequestPageState extends State<DriverRideRequestPage> {
   static const primary = Color(0xFF2563EB);
   static const secondary = Color(0xFF4F46E5);
   static const dark = Color(0xFF334155);
   static const bg = Color(0xFFF5F7FB);
 
+  bool _isAccepting = false;
+
+  Map<String, dynamic> get request => widget.request;
+
+  Future<void> _acceptRequest() async {
+    if (_isAccepting) return;
+
+    setState(() => _isAccepting = true);
+
+    try {
+      final String? docId = request['docId'] as String?;
+
+      await DriverActiveTripService.createActiveTrip(request);
+
+      // if (docId != null && docId.isNotEmpty) {
+      //   await DriverFirestoreService.deletePendingRequest(docId);
+      // }
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const DriverTripPage(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to accept ride request: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isAccepting = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final double fare = (request['fare'] as num?)?.toDouble() ?? 0.0;
-    final String? docId = request['docId'] as String?;
+    final bool isBusy = _isAccepting;
 
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            _buildHeader(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    _buildPassengerCard(),
-                    const SizedBox(height: 16),
-                    _buildTripInfo(),
-                    const SizedBox(height: 16),
-                    _buildFareCard(fare),
-                    const SizedBox(height: 28),
-                    _buildActions(context, docId),
-                  ],
+            Column(
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        _buildPassengerCard(),
+                        const SizedBox(height: 16),
+                        _buildTripInfo(),
+                        const SizedBox(height: 16),
+                        _buildFareCard(fare),
+                        const SizedBox(height: 28),
+                        _buildActions(context, isBusy),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            if (isBusy)
+              Container(
+                color: Colors.black26,
+                child: const Center(
+                  child: CircularProgressIndicator(color: primary),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -203,12 +261,12 @@ class DriverRideRequestPage extends StatelessWidget {
     );
   }
 
-  Widget _buildActions(BuildContext context, String? docId) {
+  Widget _buildActions(BuildContext context, bool isBusy) {
     return Row(
       children: [
         Expanded(
           child: OutlinedButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: isBusy ? null : () => Navigator.pop(context),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
               side: const BorderSide(color: Color(0xFFCBD5F5)),
@@ -232,29 +290,23 @@ class DriverRideRequestPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
-            onPressed: () async {
-              await DriverActiveTripService.createActiveTrip(request);
-
-              // if (docId != null && docId.isNotEmpty) {
-              //   await DriverFirestoreService.deletePendingRequest(docId);
-              // }
-
-              if (context.mounted) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const DriverTripPage(),
+            onPressed: isBusy ? null : _acceptRequest,
+            child: isBusy
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'Accept',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                );
-              }
-            },
-            child: const Text(
-              'Accept',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
           ),
         ),
       ],

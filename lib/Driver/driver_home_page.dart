@@ -238,14 +238,49 @@ class DriverHomePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            DriverService.formatCurrency(totalEarnings),
-            style: const TextStyle(
-              fontSize: 34,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-              height: 1,
-            ),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('driver_trip_history')
+                .where('driverId', isEqualTo: DriverService.currentUid)
+                .where('status', isEqualTo: 'completed')
+                .snapshots(),
+            builder: (context, snapshot) {
+              double todayEarnings = 0.0;
+
+              if (snapshot.hasData) {
+                final now = DateTime.now();
+
+                for (final doc in snapshot.data!.docs) {
+                  final data = doc.data();
+
+                  final fare = (data['fare'] as num?)?.toDouble() ?? 0.0;
+                  final timestamp = data['createdAt'];
+
+                  if (timestamp is Timestamp) {
+                    final date = timestamp.toDate();
+
+                    final isToday =
+                        date.year == now.year &&
+                        date.month == now.month &&
+                        date.day == now.day;
+
+                    if (isToday) {
+                      todayEarnings += fare;
+                    }
+                  }
+                }
+              }
+
+              return Text(
+                DriverService.formatCurrency(todayEarnings),
+                style: const TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  height: 1,
+                ),
+              );
+            },
           ),
           const SizedBox(height: 16),
           Container(

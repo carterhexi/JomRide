@@ -8,26 +8,32 @@ class DriverActiveTripService {
   static CollectionReference<Map<String, dynamic>> get activeTripRef =>
       _firestore.collection('driver_active_trip');
 
-  static String get currentDriverId {
-    final user = _auth.currentUser;
-    if (user == null) {
-      throw Exception('No logged-in user found');
-    }
-    return user.uid;
-  }
+  static String? get currentDriverId => _auth.currentUser?.uid;
 
   static Stream<QuerySnapshot<Map<String, dynamic>>> activeTripStream() {
+    final driverId = currentDriverId;
+    if (driverId == null) {
+      return const Stream.empty();
+    }
+
     return activeTripRef
-        .where('driverId', isEqualTo: currentDriverId)
+        .where('driverId', isEqualTo: driverId)
         .limit(1)
         .snapshots();
   }
 
-  static Future<void> createActiveTrip(Map<String, dynamic> data) async {
+  static Future<DocumentReference<Map<String, dynamic>>> createActiveTrip(
+    Map<String, dynamic> data,
+  ) async {
+    final driverId = currentDriverId;
+    if (driverId == null) {
+      throw Exception('No logged-in user found');
+    }
+
     await clearExistingActiveTrip();
 
-    await activeTripRef.add({
-      'driverId': currentDriverId,
+    return activeTripRef.add({
+      'driverId': driverId,
       'customerName': data['customerName'] ?? '',
       'pickup': data['pickup'] ?? '',
       'dropoff': data['dropoff'] ?? '',
@@ -38,15 +44,19 @@ class DriverActiveTripService {
       'pickupLng': (data['pickupLng'] as num?)?.toDouble(),
       'dropoffLat': (data['dropoffLat'] as num?)?.toDouble(),
       'dropoffLng': (data['dropoffLng'] as num?)?.toDouble(),
-      'date': data['date'] ?? 'Today',
+      'date': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
 
   static Future<void> clearExistingActiveTrip() async {
-    final snapshot = await activeTripRef
-        .where('driverId', isEqualTo: currentDriverId)
-        .get();
+    final driverId = currentDriverId;
+    if (driverId == null) {
+      throw Exception('No logged-in user found');
+    }
+
+    final snapshot =
+        await activeTripRef.where('driverId', isEqualTo: driverId).get();
 
     for (final doc in snapshot.docs) {
       await doc.reference.delete();

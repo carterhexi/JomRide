@@ -18,7 +18,10 @@ class DriverTripMapSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bounds = _createBounds(pickupLatLng, dropoffLatLng);
+    final center = LatLng(
+      (pickupLatLng.latitude + dropoffLatLng.latitude) / 2,
+      (pickupLatLng.longitude + dropoffLatLng.longitude) / 2,
+    );
 
     return Container(
       width: double.infinity,
@@ -39,10 +42,7 @@ class DriverTripMapSection extends StatelessWidget {
         children: [
           GoogleMap(
             initialCameraPosition: CameraPosition(
-              target: LatLng(
-                (pickupLatLng.latitude + dropoffLatLng.latitude) / 2,
-                (pickupLatLng.longitude + dropoffLatLng.longitude) / 2,
-              ),
+              target: center,
               zoom: 13,
             ),
             markers: {
@@ -58,23 +58,46 @@ class DriverTripMapSection extends StatelessWidget {
               ),
             },
             polylines: {
-              const Polyline(
-                polylineId: PolylineId('route_line'),
+              Polyline(
+                polylineId: const PolylineId('route_line'),
                 color: primary,
                 width: 5,
                 startCap: Cap.roundCap,
                 endCap: Cap.roundCap,
                 jointType: JointType.round,
                 geodesic: true,
-              ).copyWith(
-                pointsParam: [pickupLatLng, dropoffLatLng],
+                points: [pickupLatLng, dropoffLatLng],
               ),
             },
             onMapCreated: (controller) async {
-              await Future.delayed(const Duration(milliseconds: 250));
-              await controller.animateCamera(
-                CameraUpdate.newLatLngBounds(bounds, 50),
-              );
+              try {
+                final samePoint = pickupLatLng.latitude == dropoffLatLng.latitude &&
+                    pickupLatLng.longitude == dropoffLatLng.longitude;
+
+                if (samePoint) {
+                  await controller.animateCamera(
+                    CameraUpdate.newCameraPosition(
+                      CameraPosition(target: pickupLatLng, zoom: 16),
+                    ),
+                  );
+                  return;
+                }
+
+                final bounds = _createSafeBounds(pickupLatLng, dropoffLatLng);
+
+                await Future.delayed(const Duration(milliseconds: 300));
+                await controller.animateCamera(
+                  CameraUpdate.newLatLngBounds(bounds, 60),
+                );
+              } catch (_) {
+                try {
+                  await controller.animateCamera(
+                    CameraUpdate.newCameraPosition(
+                      CameraPosition(target: center, zoom: 13),
+                    ),
+                  );
+                } catch (_) {}
+              }
             },
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
@@ -82,7 +105,6 @@ class DriverTripMapSection extends StatelessWidget {
             compassEnabled: false,
           ),
 
-          /// Top badge
           Positioned(
             top: 14,
             left: 14,
@@ -166,7 +188,6 @@ class DriverTripMapSection extends StatelessWidget {
             ),
           ),
 
-          /// Bottom legend
           Positioned(
             left: 14,
             right: 14,
@@ -219,20 +240,25 @@ class DriverTripMapSection extends StatelessWidget {
     );
   }
 
-  LatLngBounds _createBounds(LatLng a, LatLng b) {
-    final southWest = LatLng(
-      a.latitude < b.latitude ? a.latitude : b.latitude,
-      a.longitude < b.longitude ? a.longitude : b.longitude,
-    );
+  LatLngBounds _createSafeBounds(LatLng a, LatLng b) {
+    double south = a.latitude < b.latitude ? a.latitude : b.latitude;
+    double north = a.latitude > b.latitude ? a.latitude : b.latitude;
+    double west = a.longitude < b.longitude ? a.longitude : b.longitude;
+    double east = a.longitude > b.longitude ? a.longitude : b.longitude;
 
-    final northEast = LatLng(
-      a.latitude > b.latitude ? a.latitude : b.latitude,
-      a.longitude > b.longitude ? a.longitude : b.longitude,
-    );
+    if ((north - south).abs() < 0.0008) {
+      south -= 0.0008;
+      north += 0.0008;
+    }
+
+    if ((east - west).abs() < 0.0008) {
+      west -= 0.0008;
+      east += 0.0008;
+    }
 
     return LatLngBounds(
-      southwest: southWest,
-      northeast: northEast,
+      southwest: LatLng(south, west),
+      northeast: LatLng(north, east),
     );
   }
 }
