@@ -69,39 +69,65 @@ class AdminDashboardPage extends StatelessWidget {
                     .collection('drivers')
                     .snapshots(),
                 builder: (context, driversSnap) {
-                  final totalDrivers = driversSnap.data?.docs.length ?? 0;
-                  final onlineDrivers =
-                      driversSnap.data?.docs
-                          .where((d) => (d.data() as Map)['isOnline'] == true)
-                          .length ??
-                      0;
-                  final pendingVerification =
-                      driversSnap.data?.docs
-                          .where(
-                            (d) =>
-                                (d.data() as Map)['verificationStatus'] ==
-                                    'pending' ||
-                                (d.data() as Map)['verificationStatus'] == null,
-                          )
-                          .length ??
-                      0;
+                  if (driversSnap.connectionState == ConnectionState.waiting &&
+                      !driversSnap.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  final driversDocs = driversSnap.data?.docs ?? [];
+
+                  int activeDriversCount = 0;
+                  int onlineDrivers = 0;
+                  int pendingVerification = 0;
+                  int totalTripsFromDrivers = 0;
+                  double totalRevenueFromDrivers = 0.0;
+
+                  for (var doc in driversDocs) {
+                    final d = doc.data() as Map<String, dynamic>;
+
+                    // Standard Logic: true = Suspended, false/null = Active
+                    final isSuspended = d['isSuspended'] == true;
+
+                    if (!isSuspended) {
+                      activeDriversCount++; // Only count active drivers
+                      if (d['isOnline'] == true)
+                        onlineDrivers++; // Only count if active AND online
+                    }
+
+                    if (d['verificationStatus'] == 'pending' ||
+                        d['verificationStatus'] == null) {
+                      pendingVerification++;
+                    }
+
+                    totalTripsFromDrivers +=
+                        (d['totalTrips'] as num?)?.toInt() ?? 0;
+
+                    totalRevenueFromDrivers +=
+                        (d['totalRevenue'] as num?)?.toDouble() ??
+                        (d['revenue'] as num?)?.toDouble() ??
+                        (d['earnings'] as num?)?.toDouble() ??
+                        (d['totalEarnings'] as num?)?.toDouble() ??
+                        0.0;
+                  }
 
                   return StreamBuilder<QuerySnapshot>(
                     stream: FirebaseFirestore.instance
                         .collection('driver_trip_history')
                         .snapshots(),
                     builder: (context, tripsSnap) {
-                      final totalTrips = tripsSnap.data?.docs.length ?? 0;
+                      int finalTotalTrips = totalTripsFromDrivers > 0
+                          ? totalTripsFromDrivers
+                          : (tripsSnap.data?.docs.length ?? 0);
 
-                      // Calculate total revenue
-                      double totalRevenue = 0;
-                      for (final doc in tripsSnap.data?.docs ?? []) {
-                        final data = doc.data() as Map<String, dynamic>;
-                        totalRevenue +=
-                            (data['fare'] as num?)?.toDouble() ?? 0.0;
+                      double finalTotalRevenue = totalRevenueFromDrivers;
+                      if (finalTotalRevenue == 0.0) {
+                        for (final doc in tripsSnap.data?.docs ?? []) {
+                          final data = doc.data() as Map<String, dynamic>;
+                          finalTotalRevenue +=
+                              (data['fare'] as num?)?.toDouble() ?? 0.0;
+                        }
                       }
 
-                      // --- ADDED CUSTOMERS STREAM BUILDER ---
                       return StreamBuilder<QuerySnapshot>(
                         stream: FirebaseFirestore.instance
                             .collection('users')
@@ -119,8 +145,8 @@ class AdminDashboardPage extends StatelessWidget {
                             childAspectRatio: 1.4,
                             children: [
                               _StatCard(
-                                label: 'Total Drivers',
-                                value: '$totalDrivers',
+                                label: 'Active Drivers',
+                                value: '$activeDriversCount',
                                 icon: Icons.directions_car,
                                 color: const Color(0xFF2563EB),
                               ),
@@ -128,7 +154,7 @@ class AdminDashboardPage extends StatelessWidget {
                                 label: 'Total Customers',
                                 value: '$totalCustomers',
                                 icon: Icons.people,
-                                color: const Color(0xFF8B5CF6), // Purple color
+                                color: const Color(0xFF8B5CF6),
                               ),
                               _StatCard(
                                 label: 'Online Now',
@@ -144,22 +170,21 @@ class AdminDashboardPage extends StatelessWidget {
                               ),
                               _StatCard(
                                 label: 'Total Trips',
-                                value: '$totalTrips',
+                                value: '$finalTotalTrips',
                                 icon: Icons.route,
                                 color: const Color(0xFF4F46E5),
                               ),
                               _StatCard(
                                 label: 'Total Revenue',
                                 value:
-                                    'RM${totalRevenue.toStringAsFixed(0)}', // Showing revenue!
+                                    'RM${finalTotalRevenue.toStringAsFixed(0)}',
                                 icon: Icons.attach_money,
-                                color: const Color(0xFF0EA5E9), // Light Blue
+                                color: const Color(0xFF0EA5E9),
                               ),
                             ],
                           );
                         },
                       );
-                      // -------------------------------------
                     },
                   );
                 },
@@ -225,7 +250,7 @@ class AdminDashboardPage extends StatelessWidget {
               StreamBuilder<QuerySnapshot>(
                 stream: FirebaseFirestore.instance
                     .collection('drivers')
-                    .limit(5)
+                    .limit(10)
                     .snapshots(),
                 builder: (context, snap) {
                   if (snap.connectionState == ConnectionState.waiting) {
@@ -243,6 +268,8 @@ class AdminDashboardPage extends StatelessWidget {
                         vehicle: d['vehicle'] ?? '-',
                         isOnline: d['isOnline'] == true,
                         rating: (d['rating'] as num?)?.toDouble() ?? 0.0,
+                        isSuspended:
+                            d['isSuspended'] == true, // Correct standard logic
                       );
                     }).toList(),
                   );
@@ -430,12 +457,14 @@ class _DriverStatusTile extends StatelessWidget {
   final String vehicle;
   final bool isOnline;
   final double rating;
+  final bool isSuspended;
 
   const _DriverStatusTile({
     required this.name,
     required this.vehicle,
     required this.isOnline,
     required this.rating,
+    required this.isSuspended,
   });
 
   @override
@@ -446,15 +475,20 @@ class _DriverStatusTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
+        border: isSuspended
+            ? Border.all(color: Colors.red.withOpacity(0.3))
+            : null,
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: const Color(0xFF2563EB).withOpacity(0.1),
+            backgroundColor: isSuspended
+                ? Colors.red.withOpacity(0.1)
+                : const Color(0xFF2563EB).withOpacity(0.1),
             child: Text(
               name.isNotEmpty ? name[0].toUpperCase() : '?',
-              style: const TextStyle(
-                color: Color(0xFF2563EB),
+              style: TextStyle(
+                color: isSuspended ? Colors.red : const Color(0xFF2563EB),
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -464,7 +498,42 @@ class _DriverStatusTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSuspended
+                            ? Colors.red.withOpacity(0.1)
+                            : const Color(0xFF22C55E).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isSuspended ? 'Suspended' : 'Active',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: isSuspended
+                              ? Colors.red
+                              : const Color(0xFF22C55E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
                 Text(
                   vehicle,
                   style: const TextStyle(color: Colors.black54, fontSize: 12),
@@ -488,16 +557,20 @@ class _DriverStatusTile extends StatelessWidget {
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
-                  color: isOnline ? const Color(0xFF22C55E) : Colors.grey,
+                  color: isOnline && !isSuspended
+                      ? const Color(0xFF22C55E)
+                      : Colors.grey,
                   shape: BoxShape.circle,
                 ),
               ),
               const SizedBox(width: 4),
               Text(
-                isOnline ? 'Online' : 'Offline',
+                isOnline && !isSuspended ? 'Online' : 'Offline',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isOnline ? const Color(0xFF22C55E) : Colors.grey,
+                  color: isOnline && !isSuspended
+                      ? const Color(0xFF22C55E)
+                      : Colors.grey,
                 ),
               ),
             ],

@@ -33,7 +33,9 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
                   Text(
                     _selectedPeriod,
                     style: const TextStyle(
-                        color: Colors.black87, fontWeight: FontWeight.w600),
+                      color: Colors.black87,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const Icon(Icons.arrow_drop_down, color: Colors.black54),
                 ],
@@ -48,8 +50,9 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
             .snapshots(),
         builder: (context, tripsSnap) {
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream:
-                FirebaseFirestore.instance.collection('drivers').snapshots(),
+            stream: FirebaseFirestore.instance
+                .collection('drivers')
+                .snapshots(),
             builder: (context, driversSnap) {
               return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: FirebaseFirestore.instance
@@ -67,49 +70,96 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
                   int cancelledTrips = 0;
                   double totalRating = 0;
                   int ratedCount = 0;
+                  final Map<String, _DriverStat> driverStats = {};
 
-                  for (final doc in trips) {
-                    final d = doc.data();
-                    final fare = (d['fare'] as num?)?.toDouble() ?? 0.0;
-                    final status = d['status'] ?? '';
-                    final rating = (d['rating'] as num?)?.toDouble();
+                  // استخدمنا منطق لوحة التحكم: جلب الأرقام من ملف السائق لحل مشكلة الرحلات المفقودة
+                  if (_selectedPeriod == 'All Time') {
+                    for (final driverDoc in allDrivers) {
+                      final d = driverDoc.data();
+                      final name = d['name'] ?? 'Unknown';
 
-                    totalRevenue += fare;
-                    if (status == 'completed') completedTrips++;
-                    if (status == 'cancelled') cancelledTrips++;
-                    if (rating != null) {
-                      totalRating += rating;
-                      ratedCount++;
+                      final driverTrips =
+                          (d['totalTrips'] as num?)?.toInt() ?? 0;
+                      final driverRev =
+                          (d['totalRevenue'] as num?)?.toDouble() ??
+                          (d['revenue'] as num?)?.toDouble() ??
+                          (d['earnings'] as num?)?.toDouble() ??
+                          (d['totalEarnings'] as num?)?.toDouble() ??
+                          0.0;
+                      final rating = (d['rating'] as num?)?.toDouble();
+
+                      totalRevenue += driverRev;
+                      completedTrips += driverTrips;
+
+                      if (rating != null && rating > 0) {
+                        totalRating += rating;
+                        ratedCount++;
+                      }
+
+                      if (driverTrips > 0 || driverRev > 0) {
+                        driverStats[driverDoc.id] = _DriverStat(name: name)
+                          ..totalTrips = driverTrips
+                          ..totalEarnings = driverRev;
+                      }
+                    }
+
+                    // حساب الرحلات الملغاة من السجل
+                    for (final doc in allTrips) {
+                      if (doc.data()['status'] == 'cancelled') cancelledTrips++;
+                    }
+                  } else {
+                    // إذا اختار "This Week" أو "This Month" نقرأ فقط من السجل في تلك الفترة المحددة
+                    for (final doc in trips) {
+                      final d = doc.data();
+                      final fare = (d['fare'] as num?)?.toDouble() ?? 0.0;
+                      final status = d['status'] ?? '';
+                      final rating = (d['rating'] as num?)?.toDouble();
+
+                      if (status == 'completed') {
+                        totalRevenue += fare;
+                        completedTrips++;
+
+                        final driverId = d['driverId'] as String? ?? '';
+                        final driverName =
+                            d['driverName'] as String? ?? 'Unknown';
+                        if (driverId.isNotEmpty) {
+                          driverStats.putIfAbsent(
+                            driverId,
+                            () => _DriverStat(name: driverName),
+                          );
+                          driverStats[driverId]!.totalEarnings += fare;
+                          driverStats[driverId]!.totalTrips++;
+                        }
+                      } else if (status == 'cancelled') {
+                        cancelledTrips++;
+                      }
+
+                      if (rating != null) {
+                        totalRating += rating;
+                        ratedCount++;
+                      }
                     }
                   }
 
-                  final avgRating =
-                      ratedCount > 0 ? totalRating / ratedCount : 0.0;
-                  final onlineDrivers = allDrivers
-                      .where((d) => d.data()['isOnline'] == true)
-                      .length;
+                  final avgRating = ratedCount > 0
+                      ? totalRating / ratedCount
+                      : 0.0;
+
+                  // إخفاء السائقين الموقوفين من قائمة المتصلين
+                  final onlineDrivers = allDrivers.where((d) {
+                    final data = d.data();
+                    return data['isOnline'] == true &&
+                        data['isSuspended'] != true;
+                  }).length;
+
                   final resolvedComplaints = allComplaints
                       .where((d) => d.data()['status'] == 'resolved')
                       .length;
 
-                  // Build per-driver stats
-                  final Map<String, _DriverStat> driverStats = {};
-                  for (final trip in allTrips) {
-                    final d = trip.data();
-                    final driverId = d['driverId'] as String? ?? '';
-                    final driverName = d['driverName'] as String? ?? 'Unknown';
-                    final fare = (d['fare'] as num?)?.toDouble() ?? 0.0;
-                    if (driverId.isNotEmpty) {
-                      driverStats.putIfAbsent(
-                          driverId, () => _DriverStat(name: driverName));
-                      driverStats[driverId]!.totalEarnings += fare;
-                      driverStats[driverId]!.totalTrips++;
-                    }
-                  }
-
                   final topDrivers = driverStats.values.toList()
-                    ..sort((a, b) =>
-                        b.totalEarnings.compareTo(a.totalEarnings));
+                    ..sort(
+                      (a, b) => b.totalEarnings.compareTo(a.totalEarnings),
+                    );
 
                   return SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
@@ -135,15 +185,15 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
                             ),
                             _ReportCard(
                               label: 'Total Trips',
-                              value: '${trips.length}',
+                              value: '$completedTrips',
                               icon: Icons.route_outlined,
                               color: const Color(0xFF2563EB),
                             ),
                             _ReportCard(
-                              label: 'Completed',
-                              value: '$completedTrips',
-                              icon: Icons.check_circle_outline,
-                              color: const Color(0xFF4F46E5),
+                              label: 'Cancelled Trips',
+                              value: '$cancelledTrips',
+                              icon: Icons.cancel_outlined,
+                              color: Colors.red,
                             ),
                             _ReportCard(
                               label: 'Avg Rating',
@@ -167,30 +217,22 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
                           percentage: allDrivers.isEmpty
                               ? 0
                               : (onlineDrivers / allDrivers.length * 100)
-                                  .round(),
+                                    .round(),
                           color: const Color(0xFF22C55E),
                         ),
                         const SizedBox(height: 10),
                         _HealthRow(
                           label: 'Completion Rate',
-                          value: trips.isEmpty
+                          value: (completedTrips + cancelledTrips) == 0
                               ? '0%'
-                              : '${(completedTrips / trips.length * 100).round()}%',
-                          percentage: trips.isEmpty
+                              : '${(completedTrips / (completedTrips + cancelledTrips) * 100).round()}%',
+                          percentage: (completedTrips + cancelledTrips) == 0
                               ? 0
-                              : (completedTrips / trips.length * 100).round(),
+                              : (completedTrips /
+                                        (completedTrips + cancelledTrips) *
+                                        100)
+                                    .round(),
                           color: const Color(0xFF2563EB),
-                        ),
-                        const SizedBox(height: 10),
-                        _HealthRow(
-                          label: 'Cancellation Rate',
-                          value: trips.isEmpty
-                              ? '0%'
-                              : '${(cancelledTrips / trips.length * 100).round()}%',
-                          percentage: trips.isEmpty
-                              ? 0
-                              : (cancelledTrips / trips.length * 100).round(),
-                          color: Colors.red,
                         ),
                         const SizedBox(height: 10),
                         _HealthRow(
@@ -200,9 +242,9 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
                           percentage: allComplaints.isEmpty
                               ? 100
                               : (resolvedComplaints /
-                                      allComplaints.length *
-                                      100)
-                                  .round(),
+                                        allComplaints.length *
+                                        100)
+                                    .round(),
                           color: const Color(0xFF4F46E5),
                         ),
 
@@ -224,9 +266,9 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
                         if (topDrivers.isNotEmpty) ...[
                           const _SectionTitle(title: 'Top Earners'),
                           const SizedBox(height: 12),
-                          ...topDrivers.take(5).map(
-                                (stat) => _TopEarnerTile(stat: stat),
-                              ),
+                          ...topDrivers
+                              .take(5)
+                              .map((stat) => _TopEarnerTile(stat: stat)),
                         ],
 
                         const SizedBox(height: 20),
@@ -288,7 +330,10 @@ class _SectionTitle extends StatelessWidget {
     return Text(
       title,
       style: const TextStyle(
-          fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
+        color: Colors.black87,
+      ),
     );
   }
 }
@@ -339,10 +384,15 @@ class _ReportCard extends StatelessWidget {
               Text(
                 value,
                 style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.bold, color: color),
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
               ),
-              Text(label,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
             ],
           ),
         ],
@@ -378,11 +428,17 @@ class _HealthRow extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label,
-                  style: const TextStyle(fontSize: 13, color: Colors.black54)),
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 13, color: Colors.black54),
+              ),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -409,9 +465,16 @@ class _DriverReportTile extends StatelessWidget {
     final d = driver.data();
     final name = d['name'] ?? 'Unknown';
     final totalTrips = (d['totalTrips'] as num?)?.toInt() ?? 0;
-    final totalEarnings = (d['totalEarnings'] as num?)?.toDouble() ?? 0.0;
+    // دعم مسميات الحقول المختلفة للإيرادات
+    final totalEarnings =
+        (d['totalEarnings'] as num?)?.toDouble() ??
+        (d['totalRevenue'] as num?)?.toDouble() ??
+        (d['revenue'] as num?)?.toDouble() ??
+        (d['earnings'] as num?)?.toDouble() ??
+        0.0;
     final rating = (d['rating'] as num?)?.toDouble() ?? 0.0;
-    final isOnline = d['isOnline'] == true;
+    final isSuspended = d['isSuspended'] == true;
+    final isOnline = d['isOnline'] == true && !isSuspended;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -419,16 +482,24 @@ class _DriverReportTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
+        // تم إضافة إطار أحمر لتمييز السائق الموقوف
+        border: isSuspended
+            ? Border.all(color: Colors.red.withOpacity(0.3))
+            : null,
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: const Color(0xFF2563EB).withOpacity(0.1),
+            backgroundColor: isSuspended
+                ? Colors.red.withOpacity(0.1)
+                : const Color(0xFF2563EB).withOpacity(0.1),
             child: Text(
               name.isNotEmpty ? name[0].toUpperCase() : '?',
-              style: const TextStyle(
-                  color: Color(0xFF2563EB), fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: isSuspended ? Colors.red : const Color(0xFF2563EB),
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -436,13 +507,49 @@ class _DriverReportTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13)),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    // شارة السائق (نشط أو موقوف)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSuspended
+                            ? Colors.red.withOpacity(0.1)
+                            : const Color(0xFF22C55E).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isSuspended ? 'Suspended' : 'Active',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          color: isSuspended
+                              ? Colors.red
+                              : const Color(0xFF22C55E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
                 Text(
                   '$totalTrips trips • RM ${totalEarnings.toStringAsFixed(2)}',
-                  style:
-                      const TextStyle(color: Colors.black54, fontSize: 12),
+                  style: const TextStyle(color: Colors.black54, fontSize: 12),
                 ),
               ],
             ),
@@ -454,9 +561,13 @@ class _DriverReportTile extends StatelessWidget {
                 children: [
                   const Icon(Icons.star, color: Colors.amber, size: 13),
                   const SizedBox(width: 2),
-                  Text(rating.toStringAsFixed(1),
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text(
+                    rating.toStringAsFixed(1),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
               Container(
@@ -497,13 +608,18 @@ class _TopEarnerTile extends StatelessWidget {
               color: const Color(0xFF22C55E).withOpacity(0.1),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.emoji_events,
-                color: Color(0xFF22C55E), size: 18),
+            child: const Icon(
+              Icons.emoji_events,
+              color: Color(0xFF22C55E),
+              size: 18,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(stat.name,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(
+              stat.name,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -511,13 +627,15 @@ class _TopEarnerTile extends StatelessWidget {
               Text(
                 'RM ${stat.totalEarnings.toStringAsFixed(2)}',
                 style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF22C55E),
-                    fontSize: 13),
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF22C55E),
+                  fontSize: 13,
+                ),
               ),
-              Text('${stat.totalTrips} trips',
-                  style:
-                      const TextStyle(color: Colors.black45, fontSize: 11)),
+              Text(
+                '${stat.totalTrips} trips',
+                style: const TextStyle(color: Colors.black54, fontSize: 11),
+              ),
             ],
           ),
         ],
