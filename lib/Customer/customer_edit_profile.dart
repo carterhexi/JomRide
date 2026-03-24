@@ -51,14 +51,6 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
     Navigator.of(context).maybePop();
   }
 
-  void _handleChangeImage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Image picker not implemented. Using current image.'),
-      ),
-    );
-  }
-
   void _handleSave() {
     Navigator.of(context).pop<Map<String, dynamic>>({
       'name': _nameCtrl.text.trim(),
@@ -124,17 +116,9 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
                       ),
                       const SizedBox(height: 12),
                       _OutlinedTextField(
-                        label: 'New Password (optional)',
+                        label: 'New Password',
                         controller: _passwordCtrl,
                         obscureText: true,
-                      ),
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: _OutlinedPillButton(
-                          label: 'Change Photo',
-                          onTap: _handleChangeImage,
-                        ),
                       ),
                     ],
                   ),
