@@ -1,4 +1,3 @@
-// lib/Customer/customer_edit_profile.dart
 import 'package:flutter/material.dart';
 
 class CustomerEditProfilePage extends StatefulWidget {
@@ -6,9 +5,9 @@ class CustomerEditProfilePage extends StatefulWidget {
     super.key,
     required this.name,
     required this.email,
-    required this.passwordMasked, // initial masked string like "*******"
+    required this.passwordMasked,
     this.profileImageAsset = 'assets/images/CustomerProfilePic.png',
-    this.balanceText = 'RM1,000', required String phone, required String customerId,
+    this.balanceText = 'RM1,000',
   });
 
   final String name;
@@ -29,14 +28,13 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _emailCtrl;
   late final TextEditingController _passwordCtrl;
-  late String _imagePath; // simple: hold an asset path string
+  late String _imagePath;
 
   @override
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.name);
     _emailCtrl = TextEditingController(text: widget.email);
-    // For editing, show nothing but let the user type a new password if desired.
     _passwordCtrl = TextEditingController();
     _imagePath = widget.profileImageAsset;
   }
@@ -53,9 +51,7 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
     Navigator.of(context).maybePop();
   }
 
-  Future<void> _handleChangeImage() async {
-    // Keep it simple: toggle between two known assets or let user type a path.
-    // You can replace this with image picker later.
+  void _handleChangeImage() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Image picker not implemented. Using current image.'),
@@ -63,15 +59,13 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
     );
   }
 
-  // lib/Customer/customer_edit_profile.dart (inside _handleSave)
   void _handleSave() {
-    final updated = {
+    Navigator.of(context).pop<Map<String, dynamic>>({
       'name': _nameCtrl.text.trim(),
       'email': _emailCtrl.text.trim(),
-      'newPassword': _passwordCtrl.text, // raw (optional)
-      'profileImageAsset': _imagePath, // if you allow changing photo
-    };
-    Navigator.of(context).pop<Map<String, dynamic>>(updated);
+      'newPassword': _passwordCtrl.text,
+      'profileImageAsset': _imagePath,
+    });
   }
 
   @override
@@ -84,7 +78,6 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar: logo (left) + profile image (right)
               Row(
                 children: [
                   const _LogoImage(),
@@ -101,7 +94,6 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
                 ],
               ),
 
-              // Divider under top bar
               const _TopDivider(),
 
               const Text(
@@ -110,13 +102,11 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                   color: _ink,
-                  height: 1.2,
                 ),
               ),
 
               const SizedBox(height: 16),
 
-              // Form fields
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -139,8 +129,6 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
                         obscureText: true,
                       ),
                       const SizedBox(height: 12),
-
-                      // Change image action (simple stub)
                       Align(
                         alignment: Alignment.centerRight,
                         child: _OutlinedPillButton(
@@ -153,9 +141,6 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
                 ),
               ),
 
-              const SizedBox(height: 8),
-
-              // Bottom action row: Back / Save
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -166,7 +151,6 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -174,30 +158,23 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
                   ),
                 ),
                 padding: const EdgeInsets.only(top: 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(color: _ink, fontSize: 16),
-                          children: [
-                            const TextSpan(
-                              text: 'Balance: ',
-                              style: TextStyle(color: Color(0xFF444444)),
-                            ),
-                            TextSpan(
-                              text: widget.balanceText,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: _ink,
-                              ),
-                            ),
-                          ],
+                child: RichText(
+                  text: TextSpan(
+                    style: const TextStyle(color: _ink, fontSize: 16),
+                    children: [
+                      const TextSpan(
+                        text: 'Balance: ',
+                        style: TextStyle(color: Color(0xFF444444)),
+                      ),
+                      TextSpan(
+                        text: widget.balanceText,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -208,7 +185,6 @@ class _CustomerEditProfilePageState extends State<CustomerEditProfilePage> {
   }
 }
 
-/// Outlined text field in your style
 class _OutlinedTextField extends StatelessWidget {
   const _OutlinedTextField({
     required this.label,
@@ -226,8 +202,6 @@ class _OutlinedTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const _ink = Colors.black;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -236,14 +210,13 @@ class _OutlinedTextField extends StatelessWidget {
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: _ink,
           ),
         ),
         const SizedBox(height: 6),
         Material(
           color: Colors.white,
           shape: RoundedRectangleBorder(
-            side: const BorderSide(width: _stroke, color: _ink),
+            side: const BorderSide(width: _stroke, color: Colors.black),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Padding(
@@ -264,61 +237,47 @@ class _OutlinedTextField extends StatelessWidget {
   }
 }
 
-/// Divider under top bar
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
-
-  static const double _stroke = 3.0;
-  static const _ink = Colors.black;
 
   @override
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(height: 0, thickness: _stroke, color: _ink),
+      child: Divider(thickness: 3, color: Colors.black),
     );
   }
 }
 
-/// Top-left logo image (plain)
 class _LogoImage extends StatelessWidget {
   const _LogoImage();
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 53,
-      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
-    );
+    return Image.asset('assets/images/JomRideLogo.png', height: 53);
   }
 }
 
-/// Outlined pill button (Back / Save / Change Photo)
 class _OutlinedPillButton extends StatelessWidget {
   const _OutlinedPillButton({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
 
-  static const double _stroke = 3.0;
-
   @override
   Widget build(BuildContext context) {
-    const _ink = Colors.black;
     return Material(
       color: Colors.white,
       shape: const StadiumBorder(
-        side: BorderSide(width: _stroke, color: _ink),
+        side: BorderSide(width: 3, color: Colors.black),
       ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
           child: Text(
             label,
             style: const TextStyle(
-              color: _ink,
               fontWeight: FontWeight.w600,
               fontSize: 16,
             ),

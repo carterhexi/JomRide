@@ -1,11 +1,10 @@
-// lib/Customer/find_rides.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mae_assignment/Booking/customer_info_provider.dart';
+import 'package:mae_assignment/Customer/customer_main_page.dart';
 import 'package:mae_assignment/Customer/found_driver.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
-import 'package:mae_assignment/Booking/customer_info_provider.dart';
 import 'package:mae_assignment/services/route_summary_service.dart';
-import 'package:mae_assignment/Customer/customer_main_page.dart';
 
 class FindRidesPage extends StatefulWidget {
   const FindRidesPage({
@@ -27,18 +26,13 @@ class _FindRidesPageState extends State<FindRidesPage> {
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
 
-  // ✅ cancellation source (shared via bookingData)
-  bool isCancelled = false;
-
-  // Animated dots
-  late Timer _timer;
+  late final Timer _timer;
   int _dotCount = 0;
 
   @override
   void initState() {
     super.initState();
 
-    // ensure default value exists
     widget.bookingData['isCancelled'] ??= false;
 
     _timer = Timer.periodic(const Duration(milliseconds: 500), (_) {
@@ -55,26 +49,30 @@ class _FindRidesPageState extends State<FindRidesPage> {
 
   String get _findingText => 'Finding Drivers${'.' * _dotCount}';
 
-  /// ✅ Cancellation originates here
   void _onCancel() {
-  widget.bookingData['isCancelled'] = true;
+    widget.bookingData['isCancelled'] = true;
 
-  Navigator.of(context).pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => const CustomerMainPage()),
-    (route) => false,
-  );
-}
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const CustomerMainPage()),
+      (route) => false,
+    );
+  }
 
-  void _onConfirm() async {
+  Future<void> _onConfirm() async {
     String priceText = 'RM15';
 
     try {
       final oLat = (widget.bookingData['originLat'] as num?)?.toDouble();
       final oLng = (widget.bookingData['originLng'] as num?)?.toDouble();
-      final dLat = (widget.bookingData['destinationLat'] as num?)?.toDouble();
-      final dLng = (widget.bookingData['destinationLng'] as num?)?.toDouble();
+      final dLat =
+          (widget.bookingData['destinationLat'] as num?)?.toDouble();
+      final dLng =
+          (widget.bookingData['destinationLng'] as num?)?.toDouble();
 
-      if (oLat != null && oLng != null && dLat != null && dLng != null) {
+      if (oLat != null &&
+          oLng != null &&
+          dLat != null &&
+          dLng != null) {
         final summary = await RouteSummaryService.computeRoute(
           originLat: oLat,
           originLng: oLng,
@@ -87,12 +85,7 @@ class _FindRidesPageState extends State<FindRidesPage> {
           priceText = 'RM${fare.toStringAsFixed(2)}';
         }
       }
-    } catch (_) {
-      // keep fallback price
-    }
-
-    // ✅ forward cancellation state
-    widget.bookingData['isCancelled'] = isCancelled;
+    } catch (_) {}
 
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -100,12 +93,12 @@ class _FindRidesPageState extends State<FindRidesPage> {
           driverName: 'Ali Mohammad',
           carModel: 'Proton Axia',
           rating: 5.0,
-          priceText: priceText,
           traits: const ['Friendly', 'Talkative'],
+          priceText: priceText,
           driverImageAsset: 'assets/images/DriverPicture.png',
           pickup: widget.pickup,
           destination: widget.destination,
-          bookingData: widget.bookingData, // ✅ includes isCancelled
+          bookingData: widget.bookingData,
         ),
       ),
     );
@@ -154,9 +147,11 @@ class _FindRidesPageState extends State<FindRidesPage> {
               ),
 
               Text(
-                'From: ${widget.pickup}\nTo: ${widget.destination}'
+                'From: ${widget.pickup}\n'
+                'To: ${widget.destination}'
                 '${prettyTime.isNotEmpty ? '\nBooked: $prettyTime' : ''}',
-                style: const TextStyle(fontSize: 14, color: Colors.black54),
+                style:
+                    const TextStyle(fontSize: 14, color: Colors.black54),
               ),
 
               const SizedBox(height: 12),
@@ -184,7 +179,8 @@ class _FindRidesPageState extends State<FindRidesPage> {
 
               Container(
                 decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: _ink, width: _stroke)),
+                  border:
+                      Border(top: BorderSide(color: _ink, width: _stroke)),
                 ),
                 padding: const EdgeInsets.only(top: 10),
                 child: ValueListenableBuilder<UserData>(
@@ -206,18 +202,14 @@ class _FindRidesPageState extends State<FindRidesPage> {
   }
 }
 
-/* ---------- UI helpers unchanged ---------- */
-
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
-  static const double _stroke = 3.0;
-  static const _ink = Colors.black;
 
   @override
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(height: 0, thickness: _stroke, color: _ink),
+      child: Divider(thickness: 3, color: Colors.black),
     );
   }
 }
@@ -227,10 +219,7 @@ class _LogoImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 53,
-      child: Image.asset('assets/images/JomRideLogo.png'),
-    );
+    return Image.asset('assets/images/JomRideLogo.png', height: 53);
   }
 }
 
@@ -239,21 +228,24 @@ class _OutlinedPillButton extends StatelessWidget {
 
   final String label;
   final VoidCallback onTap;
-  static const double _stroke = 3.0;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       shape: const StadiumBorder(
-        side: BorderSide(width: _stroke, color: Colors.black),
+        side: BorderSide(width: 3, color: Colors.black),
       ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+          padding:
+              const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
           child: Text(
             label,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),

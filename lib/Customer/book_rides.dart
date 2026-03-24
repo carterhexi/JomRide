@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:mae_assignment/Booking/customer_info_provider.dart';
 import 'package:mae_assignment/Customer/find_rides.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
-import 'package:mae_assignment/Booking/customer_info_provider.dart';
 
 class BookRidesPage extends StatefulWidget {
   const BookRidesPage({super.key});
@@ -29,40 +29,40 @@ class _BookRidesPageState extends State<BookRidesPage> {
   }
 
   void _onConfirm() {
-  final pickup = _pickupCtrl.text.trim();
-  final dest = _destCtrl.text.trim();
+    final pickup = _pickupCtrl.text.trim();
+    final destination = _destCtrl.text.trim();
 
-  if (pickup.isEmpty || dest.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Please enter both pickup and destination'),
+    if (pickup.isEmpty || destination.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter both pickup and destination'),
+        ),
+      );
+      return;
+    }
+
+    final user = UserStore.user.value;
+
+    final bookingData = CustomerInfoProvider.fromValues(
+      customerId: user.customerId,
+      name: user.name,
+      phone: user.phone,
+      pickup: pickup,
+      dropoff: destination,
+      bookingTime: DateTime.now().toUtc(),
+      bookingTimeIso: true,
+    );
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FindRidesPage(
+          pickup: pickup,
+          destination: destination,
+          bookingData: bookingData,
+        ),
       ),
     );
-    return;
   }
-
-  final user = UserStore.user.value;
-
-  final customerPayload = CustomerInfoProvider.fromValues(
-    customerId: user.customerId,
-    name: user.name,
-    phone: user.phone,
-    pickup: pickup,
-    dropoff: dest,
-    bookingTime: DateTime.now().toUtc(),
-    bookingTimeIso: true,
-  );
-
-  Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => FindRidesPage(
-        pickup: pickup,
-        destination: dest,
-        bookingData: customerPayload,
-      ),
-    ),
-  );
-}
 
   @override
   Widget build(BuildContext context) {
@@ -74,12 +74,10 @@ class _BookRidesPageState extends State<BookRidesPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar: logo (left) + profile image (right)
               Row(
                 children: [
                   const _LogoImage(),
                   const Spacer(),
-                  // Profile (exception: rounded allowed)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: Image.asset(
@@ -92,23 +90,19 @@ class _BookRidesPageState extends State<BookRidesPage> {
                 ],
               ),
 
-              // ===== Divider under the top bar =====
               const _TopDivider(),
 
-              // Title
               const Text(
                 'Book Rides',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                   color: _ink,
-                  height: 1.2,
                 ),
               ),
 
               const SizedBox(height: 20),
 
-              // Pickup label + field
               const Text(
                 'Pickup Point:',
                 style: TextStyle(
@@ -121,19 +115,15 @@ class _BookRidesPageState extends State<BookRidesPage> {
               _OutlinedSearchField(
                 controller: _pickupCtrl,
                 hintText: 'Search pickup...',
-                onSearchTap: () {
-                  // TODO: open place picker for pickup
-                },
+                onSearchTap: () {},
               ),
 
               const SizedBox(height: 20),
 
-              // Dashed arrow down
               const _DashedArrow(),
 
               const SizedBox(height: 20),
 
-              // Destination label + field
               const Text(
                 'Destination:',
                 style: TextStyle(
@@ -146,14 +136,11 @@ class _BookRidesPageState extends State<BookRidesPage> {
               _OutlinedSearchField(
                 controller: _destCtrl,
                 hintText: 'Search destination...',
-                onSearchTap: () {
-                  // TODO: open place picker for destination
-                },
+                onSearchTap: () {},
               ),
 
               const Spacer(),
 
-              // Bottom action row: Cancel / Confirm
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -164,7 +151,6 @@ class _BookRidesPageState extends State<BookRidesPage> {
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar (reactive to UserStore)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -172,35 +158,26 @@ class _BookRidesPageState extends State<BookRidesPage> {
                   ),
                 ),
                 padding: const EdgeInsets.only(top: 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ValueListenableBuilder<UserData>(
-                        valueListenable: UserStore.user,
-                        builder: (_, data, __) {
-                          return RichText(
-                            text: TextSpan(
-                              style: const TextStyle(color: _ink, fontSize: 16),
-                              children: [
-                                const TextSpan(
-                                  text: 'Balance: ',
-                                  style: TextStyle(color: Color(0xFF444444)),
-                                ),
-                                TextSpan(
-                                  text: data.balanceText,
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w900,
-                                    color: _ink,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                child: ValueListenableBuilder<UserData>(
+                  valueListenable: UserStore.user,
+                  builder: (_, data, __) => RichText(
+                    text: TextSpan(
+                      style: const TextStyle(color: _ink, fontSize: 16),
+                      children: [
+                        const TextSpan(
+                          text: 'Balance: ',
+                          style: TextStyle(color: Color(0xFF444444)),
+                        ),
+                        TextSpan(
+                          text: data.balanceText,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -211,36 +188,30 @@ class _BookRidesPageState extends State<BookRidesPage> {
   }
 }
 
-/// Divider under top bar
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
-
-  static const double _stroke = 3.0;
-  static const _ink = Colors.black;
 
   @override
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(height: 0, thickness: _stroke, color: _ink),
+      child: Divider(thickness: 3, color: Colors.black),
     );
   }
 }
 
-/// Top-left logo image (no border)
 class _LogoImage extends StatelessWidget {
   const _LogoImage();
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 53, // adjust 48–60 to taste
-      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
+      height: 53,
+      child: Image.asset('assets/images/JomRideLogo.png'),
     );
   }
 }
 
-/// Outlined search-like text field with trailing icon
 class _OutlinedSearchField extends StatelessWidget {
   const _OutlinedSearchField({
     required this.controller,
@@ -252,16 +223,12 @@ class _OutlinedSearchField extends StatelessWidget {
   final String hintText;
   final VoidCallback onSearchTap;
 
-  static const double _stroke = 3.0;
-
   @override
   Widget build(BuildContext context) {
-    const _ink = Colors.black;
-
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(width: _stroke, color: _ink),
+        side: const BorderSide(width: 3, color: Colors.black),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -287,7 +254,7 @@ class _OutlinedSearchField extends StatelessWidget {
             ),
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Icon(Icons.search, size: 24, color: _ink),
+              child: Icon(Icons.search, size: 24, color: Colors.black),
             ),
           ),
         ],
@@ -296,16 +263,13 @@ class _OutlinedSearchField extends StatelessWidget {
   }
 }
 
-/// Vertical dashed arrow widget
 class _DashedArrow extends StatelessWidget {
   const _DashedArrow();
 
   @override
   Widget build(BuildContext context) {
-    const _ink = Colors.black;
     return Column(
       children: [
-        // Dashes
         SizedBox(
           height: 36,
           child: Column(
@@ -316,7 +280,7 @@ class _DashedArrow extends StatelessWidget {
                 height: 4,
                 width: 6,
                 decoration: BoxDecoration(
-                  color: _ink,
+                  color: Colors.black,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -324,39 +288,32 @@ class _DashedArrow extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        const Icon(Icons.arrow_downward, size: 36, color: _ink),
+        const Icon(Icons.arrow_downward, size: 36, color: Colors.black),
       ],
     );
   }
 }
 
-/// Outlined pill button (for Cancel / Confirm)
 class _OutlinedPillButton extends StatelessWidget {
   const _OutlinedPillButton({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
 
-  static const double _stroke = 3.0;
-
   @override
   Widget build(BuildContext context) {
-    const _ink = Colors.black;
-
     return Material(
       color: Colors.white,
       shape: const StadiumBorder(
-        side: BorderSide(width: _stroke, color: _ink),
+        side: BorderSide(width: 3, color: Colors.black),
       ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Text(
             label,
             style: const TextStyle(
-              color: _ink,
               fontWeight: FontWeight.w600,
               fontSize: 16,
             ),

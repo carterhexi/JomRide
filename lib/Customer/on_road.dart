@@ -1,25 +1,20 @@
-// lib/Customer/on_road.dart
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/arrived_destination.dart';
-import 'package:mae_assignment/Customer/user_store.dart';
 import 'package:mae_assignment/Customer/customer_main_page.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
 
 class OnRoadPage extends StatelessWidget {
   const OnRoadPage({
     super.key,
     required this.pickup,
     required this.destination,
-    required this.currentBalance,
     required this.fareAmount,
     required this.bookingData,
   });
 
   final String pickup;
   final String destination;
-  final double currentBalance;
   final double fareAmount;
-
-  /// Shared booking payload (contains isCancelled, rating later)
   final Map<String, dynamic> bookingData;
 
   static const double _stroke = 3.0;
@@ -29,25 +24,23 @@ class OnRoadPage extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ArrivedDestinationPage(
-          currentBalance: currentBalance,
           fareAmount: fareAmount,
           from: pickup,
           to: destination,
-          bookingData: bookingData, 
+          bookingData: bookingData,
         ),
       ),
     );
   }
 
-  /// Cancel ride while on the road
   void _handleCancel(BuildContext context) {
-  bookingData['isCancelled'] = true;
+    bookingData['isCancelled'] = true;
 
-  Navigator.of(context).pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => const CustomerMainPage()),
-    (route) => false,
-  );
-}
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const CustomerMainPage()),
+      (route) => false,
+    );
+  }
 
   void _tapSOS(BuildContext context) {
     showDialog<void>(
@@ -81,7 +74,6 @@ class OnRoadPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Ensure cancel flag always exists
     bookingData['isCancelled'] ??= false;
 
     return Scaffold(
@@ -92,7 +84,6 @@ class OnRoadPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar
               Row(
                 children: [
                   const _LogoImage(),
@@ -127,7 +118,6 @@ class OnRoadPage extends StatelessWidget {
 
               const SizedBox(height: 24),
 
-              // SOS button
               Expanded(
                 child: Center(
                   child: GestureDetector(
@@ -162,9 +152,6 @@ class OnRoadPage extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 8),
-
-              // Action buttons
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -181,7 +168,6 @@ class OnRoadPage extends StatelessWidget {
 
               const SizedBox(height: 12),
 
-              // Balance bar
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -219,18 +205,14 @@ class OnRoadPage extends StatelessWidget {
   }
 }
 
-/* ---------- UI helpers ---------- */
-
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
-  static const double _stroke = 3.0;
-  static const _ink = Colors.black;
 
   @override
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(height: 0, thickness: _stroke, color: _ink),
+      child: Divider(thickness: 3, color: Colors.black),
     );
   }
 }
@@ -242,7 +224,7 @@ class _LogoImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 53,
-      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
+      child: Image.asset('assets/images/JomRideLogo.png'),
     );
   }
 }
@@ -252,14 +234,13 @@ class _OutlinedPillButton extends StatelessWidget {
 
   final String label;
   final VoidCallback onTap;
-  static const double _stroke = 3.0;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
       shape: const StadiumBorder(
-        side: BorderSide(width: _stroke, color: Colors.black),
+        side: BorderSide(width: 3, color: Colors.black),
       ),
       child: InkWell(
         onTap: onTap,

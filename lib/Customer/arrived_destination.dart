@@ -1,48 +1,41 @@
-// lib/Customer/arrived_destination.dart
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/customer_main_page.dart';
-import 'package:mae_assignment/Customer/user_store.dart';
-import 'package:mae_assignment/Customer/rides_store.dart';
 import 'package:mae_assignment/Customer/customer_firestore_service.dart';
+import 'package:mae_assignment/Customer/rides_store.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
 
 class ArrivedDestinationPage extends StatefulWidget {
   const ArrivedDestinationPage({
     super.key,
-    required this.currentBalance,
     required this.fareAmount,
     required this.from,
     required this.to,
-    required this.bookingData, // ✅ shared booking state
-    this.userName = "Wong",
+    required this.bookingData,
     this.onDone,
     this.onRatingSubmitted,
     this.arrivedImageAsset = 'assets/images/Arrived.png',
   });
 
-  final double currentBalance;
   final double fareAmount;
   final String from;
   final String to;
-
-  /// ✅ shared booking payload (isCancelled, rating)
   final Map<String, dynamic> bookingData;
 
-  final String userName;
   final VoidCallback? onDone;
   final void Function(int rating)? onRatingSubmitted;
   final String arrivedImageAsset;
 
   @override
-  State<ArrivedDestinationPage> createState() => _ArrivedDestinationPageState();
+  State<ArrivedDestinationPage> createState() =>
+      _ArrivedDestinationPageState();
 }
 
 class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
 
-  int _rating = 0; // 0..5
+  int _rating = 0;
 
-  // ------- Balance helpers -------
   double _parseBalance(String text) {
     final s = text.replaceAll('RM', '').replaceAll(',', '').trim();
     return double.tryParse(s) ?? 0.0;
@@ -59,31 +52,21 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
     }
     return 'RM${buf.toString()}';
   }
-  // --------------------------------
-
-  void _setRating(int v) => setState(() => _rating = v);
 
   Future<void> _handleDone() async {
-    // ✅ store rating in bookingData
     widget.bookingData['rating'] = _rating;
     widget.bookingData['isCancelled'] ??= false;
 
-    // ✅ SAVE TO FIREBASE (THIS IS THE CORRECT PLACE)
     await CustomerFirestoreService.createRide(widget.bookingData);
 
-    // ✅ update balance
     final user = UserStore.user.value;
     final currentBal = _parseBalance(user.balanceText);
-    final double newBalance = (currentBal - widget.fareAmount).clamp(
-      0,
-      double.infinity,
-    );
-    final String newDisplay = _formatBalance(newBalance);
+    final newBalance =
+        (currentBal - widget.fareAmount).clamp(0, double.infinity);
 
-    UserStore.user.value = user.copyWith(balanceText: newDisplay);
-    UserStore.user.notifyListeners();
+    UserStore.user.value =
+        user.copyWith(balanceText: _formatBalance(newBalance));
 
-    // ✅ append ride history
     final entry = RideEntry(
       date: DateTime.now(),
       from: widget.from,
@@ -95,27 +78,23 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
     final next = List<RideEntry>.from(RidesStore.rides.value)..add(entry);
     next.sort((a, b) => b.date.compareTo(a.date));
     RidesStore.rides.value = next;
-    RidesStore.rides.notifyListeners();
 
     widget.onRatingSubmitted?.call(_rating);
 
-    // ✅ go back to main page
     (widget.onDone ??
         () => Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const CustomerMainPage()),
-          (route) => false,
-        ))();
+              MaterialPageRoute(builder: (_) => const CustomerMainPage()),
+              (route) => false,
+            ))();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = UserStore.user.value;
     final storeBalance = _parseBalance(user.balanceText);
-    final previewAfterFare = (storeBalance - widget.fareAmount).clamp(
-      0,
-      double.infinity,
+    final displayBalance = _formatBalance(
+      (storeBalance - widget.fareAmount).clamp(0, double.infinity),
     );
-    final displayBalance = _formatBalance(previewAfterFare);
 
     return Scaffold(
       backgroundColor: const Color(0xFFE9ECEF),
@@ -125,7 +104,6 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar
               Row(
                 children: [
                   const _LogoImage(),
@@ -176,10 +154,12 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
                   final idx = i + 1;
                   return IconButton(
                     iconSize: 30,
-                    onPressed: () => _setRating(idx),
+                    onPressed: () => setState(() => _rating = idx),
                     icon: Icon(
                       _rating >= idx ? Icons.star : Icons.star_border,
-                      color: _rating >= idx ? Colors.amber : Colors.black26,
+                      color: _rating >= idx
+                          ? Colors.amber
+                          : Colors.black26,
                     ),
                   );
                 }),
@@ -187,19 +167,20 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
 
               const SizedBox(height: 12),
 
-              // ✅ ONLY Done button
               Align(
                 alignment: Alignment.centerRight,
-                child: _OutlinedPillButton(label: 'Done', onTap: _handleDone),
+                child: _OutlinedPillButton(
+                  label: 'Done',
+                  onTap: _handleDone,
+                ),
               ),
 
               const SizedBox(height: 12),
 
               Container(
                 decoration: const BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: _ink, width: _stroke),
-                  ),
+                  border:
+                      Border(top: BorderSide(color: _ink, width: _stroke)),
                 ),
                 padding: const EdgeInsets.only(top: 10),
                 child: Text(
@@ -219,18 +200,18 @@ class _ArrivedDestinationPageState extends State<ArrivedDestinationPage> {
   }
 }
 
-/* ---------- UI helpers ---------- */
-
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
+
   @override
   Widget build(BuildContext context) {
-    return const Divider(thickness: 3);
+    return const Divider(thickness: 3, color: Colors.black);
   }
 }
 
 class _LogoImage extends StatelessWidget {
   const _LogoImage();
+
   @override
   Widget build(BuildContext context) {
     return Image.asset('assets/images/JomRideLogo.png', height: 53);
@@ -239,6 +220,7 @@ class _LogoImage extends StatelessWidget {
 
 class _OutlinedPillButton extends StatelessWidget {
   const _OutlinedPillButton({required this.label, required this.onTap});
+
   final String label;
   final VoidCallback onTap;
 

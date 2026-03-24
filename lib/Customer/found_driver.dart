@@ -1,9 +1,8 @@
-// lib/Customer/found_driver.dart
 import 'package:flutter/material.dart';
-import 'package:mae_assignment/Customer/wait_driver.dart';
-import 'package:mae_assignment/Customer/user_store.dart';
 import 'package:mae_assignment/Booking/driver_info_provider.dart';
 import 'package:mae_assignment/Customer/customer_main_page.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
+import 'package:mae_assignment/Customer/wait_driver.dart';
 
 class FoundDriverPage extends StatelessWidget {
   const FoundDriverPage({
@@ -11,9 +10,7 @@ class FoundDriverPage extends StatelessWidget {
     required this.pickup,
     required this.destination,
     required this.bookingData,
-
     this.driverData,
-
     this.driverName,
     this.carModel,
     this.rating,
@@ -24,12 +21,9 @@ class FoundDriverPage extends StatelessWidget {
 
   final String pickup;
   final String destination;
-
-  /// ✅ shared booking payload (contains isCancelled)
   final Map<String, dynamic> bookingData;
 
   final Map<String, dynamic>? driverData;
-
   final String? driverName;
   final String? carModel;
   final double? rating;
@@ -43,31 +37,13 @@ class FoundDriverPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Ensure cancel flag exists
     bookingData['isCancelled'] ??= false;
 
-    // -------- Resolve driver info --------
-    String resolvedName;
-    String resolvedCar;
-    double resolvedRating;
-    List<String> resolvedTraits;
-
-    if (driverData != null) {
-      final normalized = DriverInfoProvider.buildDriverInfo(driverData!);
-      resolvedName = (normalized['driverName'] as String?) ?? 'Unknown';
-      resolvedCar = (normalized['carModel'] as String?) ?? 'Unknown';
-      resolvedRating = (normalized['rating'] as num?)?.toDouble() ?? 0.0;
-
-      final trait = (normalized['trait'] as String?) ?? '';
-      resolvedTraits = (traits != null && traits!.isNotEmpty)
-          ? traits!
-          : (trait.isNotEmpty ? [trait] : <String>[]);
-    } else {
-      resolvedName = driverName ?? 'Unknown';
-      resolvedCar = carModel ?? 'Unknown';
-      resolvedRating = rating ?? 0.0;
-      resolvedTraits = traits ?? const <String>[];
-    }
+    final resolved = _resolveDriverInfo();
+    final resolvedName = resolved.$1;
+    final resolvedCar = resolved.$2;
+    final resolvedRating = resolved.$3;
+    final resolvedTraits = resolved.$4;
 
     Widget buildStars(double value) {
       final full = value.floor();
@@ -87,7 +63,7 @@ class FoundDriverPage extends StatelessWidget {
       return Row(children: icons);
     }
 
-    void _onCancel() {
+    void onCancel() {
       bookingData['isCancelled'] = true;
 
       Navigator.of(context).pushAndRemoveUntil(
@@ -96,14 +72,14 @@ class FoundDriverPage extends StatelessWidget {
       );
     }
 
-    // ✅ Continue booking flow
-    void _onConfirm() {
+    void onConfirm() {
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => WaitDriverPage(
             pickup: pickup,
             destination: destination,
-            bookingData: bookingData, // ✅ propagate cancel state
+            fareAmount: _extractFare(),
+            bookingData: bookingData,
           ),
         ),
       );
@@ -226,8 +202,8 @@ class FoundDriverPage extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _OutlinedPillButton(label: 'Cancel', onTap: _onCancel),
-                  _OutlinedPillButton(label: 'Confirm', onTap: _onConfirm),
+                  _OutlinedPillButton(label: 'Cancel', onTap: onCancel),
+                  _OutlinedPillButton(label: 'Confirm', onTap: onConfirm),
                 ],
               ),
 
@@ -268,20 +244,44 @@ class FoundDriverPage extends StatelessWidget {
       ),
     );
   }
-}
 
-/* ---------- UI helpers unchanged ---------- */
+  (String, String, double, List<String>) _resolveDriverInfo() {
+    if (driverData != null) {
+      final normalized = DriverInfoProvider.buildDriverInfo(driverData!);
+      final trait = (normalized['trait'] as String?) ?? '';
+
+      return (
+        (normalized['driverName'] as String?) ?? 'Unknown',
+        (normalized['carModel'] as String?) ?? 'Unknown',
+        (normalized['rating'] as num?)?.toDouble() ?? 0.0,
+        traits != null && traits!.isNotEmpty
+            ? traits!
+            : (trait.isNotEmpty ? [trait] : <String>[])
+      );
+    }
+
+    return (
+      driverName ?? 'Unknown',
+      carModel ?? 'Unknown',
+      rating ?? 0.0,
+      traits ?? const <String>[]
+    );
+  }
+
+  double _extractFare() {
+    final cleaned = priceText.replaceAll(RegExp(r'[^0-9.]'), '');
+    return double.tryParse(cleaned) ?? 0.0;
+  }
+}
 
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
-  static const double _stroke = 3.0;
-  static const _ink = Colors.black;
 
   @override
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(height: 0, thickness: _stroke, color: _ink),
+      child: Divider(thickness: 3, color: Colors.black),
     );
   }
 }
@@ -303,8 +303,6 @@ class _DriverInfoPanel extends StatelessWidget {
   final String priceText;
   final Widget Function(double) buildStars;
 
-  static const _ink = Colors.black;
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -315,17 +313,14 @@ class _DriverInfoPanel extends StatelessWidget {
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
-
         if (traits.isNotEmpty) ...[
           ...traits.map(
             (t) => Text('• $t', style: const TextStyle(fontSize: 18)),
           ),
           const SizedBox(height: 12),
         ],
-
         Text('Car Model: $carModel', style: const TextStyle(fontSize: 18)),
         const SizedBox(height: 8),
-
         Row(
           children: [
             const Text('Ratings: ', style: TextStyle(fontSize: 18)),
@@ -333,7 +328,6 @@ class _DriverInfoPanel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-
         Text('Price: $priceText', style: const TextStyle(fontSize: 18)),
       ],
     );
@@ -345,13 +339,12 @@ class _OutlinedPillButton extends StatelessWidget {
 
   final String label;
   final VoidCallback onTap;
-  static const double _stroke = 3.0;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       shape: const StadiumBorder(
-        side: BorderSide(width: _stroke, color: Colors.black),
+        side: BorderSide(width: 3, color: Colors.black),
       ),
       child: InkWell(
         onTap: onTap,
