@@ -21,10 +21,7 @@ class CustomerInfoProvider {
     return 0;
   }
 
-  static String getBookingTime(
-    Map<String, dynamic> data, {
-    bool iso = true,
-  }) {
+  static String getBookingTime(Map<String, dynamic> data, {bool iso = true}) {
     final raw = data['bookingTime'];
     DateTime? dt;
 
@@ -68,18 +65,15 @@ class CustomerInfoProvider {
     int rating = 0,
     bool bookingTimeIso = true,
   }) {
-    return buildCustomerInfo(
-      {
-        'customerId': customerId,
-        'name': name,
-        'phone': phone,
-        'pickup': pickup,
-        'dropoff': dropoff,
-        'bookingTime': bookingTime,
-        'isCancelled': isCancelled,
-        'rating': rating,
-      },
-      bookingTimeIso: bookingTimeIso,
-    );
+    return buildCustomerInfo({
+      'customerId': customerId,
+      'name': name,
+      'phone': phone,
+      'pickup': pickup,
+      'dropoff': dropoff,
+      'bookingTime': bookingTime,
+      'isCancelled': isCancelled,
+      'rating': rating,
+    }, bookingTimeIso: bookingTimeIso);
   }
 }
