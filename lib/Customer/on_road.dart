@@ -2,20 +2,25 @@
 import 'package:flutter/material.dart';
 import 'package:mae_assignment/Customer/arrived_destination.dart';
 import 'package:mae_assignment/Customer/user_store.dart';
+import 'package:mae_assignment/Customer/customer_main_page.dart';
 
 class OnRoadPage extends StatelessWidget {
   const OnRoadPage({
     super.key,
     required this.pickup,
     required this.destination,
-    required this.currentBalance, // double, used only to pass through
-    required this.fareAmount,     // double, final fare (after any voucher)
+    required this.currentBalance,
+    required this.fareAmount,
+    required this.bookingData,
   });
 
   final String pickup;
   final String destination;
   final double currentBalance;
   final double fareAmount;
+
+  /// Shared booking payload (contains isCancelled, rating later)
+  final Map<String, dynamic> bookingData;
 
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
@@ -28,14 +33,21 @@ class OnRoadPage extends StatelessWidget {
           fareAmount: fareAmount,
           from: pickup,
           to: destination,
+          bookingData: bookingData, 
         ),
       ),
     );
   }
 
+  /// Cancel ride while on the road
   void _handleCancel(BuildContext context) {
-    Navigator.of(context).maybePop();
-  }
+  bookingData['isCancelled'] = true;
+
+  Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => const CustomerMainPage()),
+    (route) => false,
+  );
+}
 
   void _tapSOS(BuildContext context) {
     showDialog<void>(
@@ -55,7 +67,9 @@ class OnRoadPage extends StatelessWidget {
             onPressed: () {
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('SOS triggered. Help is on the way.')),
+                const SnackBar(
+                  content: Text('SOS triggered. Help is on the way.'),
+                ),
               );
             },
             child: const Text('Confirm'),
@@ -67,6 +81,9 @@ class OnRoadPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ensure cancel flag always exists
+    bookingData['isCancelled'] ??= false;
+
     return Scaffold(
       backgroundColor: const Color(0xFFE9ECEF),
       body: SafeArea(
@@ -75,7 +92,7 @@ class OnRoadPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top bar: logo (left) + profile image (right)
+              // Top bar
               Row(
                 children: [
                   const _LogoImage(),
@@ -92,7 +109,6 @@ class OnRoadPage extends StatelessWidget {
                 ],
               ),
 
-              // Divider
               const _TopDivider(),
 
               const Text(
@@ -101,7 +117,6 @@ class OnRoadPage extends StatelessWidget {
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                   color: _ink,
-                  height: 1.2,
                 ),
               ),
               const SizedBox(height: 6),
@@ -112,7 +127,7 @@ class OnRoadPage extends StatelessWidget {
 
               const SizedBox(height: 24),
 
-              // BIG red SOS button
+              // SOS button
               Expanded(
                 child: Center(
                   child: GestureDetector(
@@ -139,7 +154,6 @@ class OnRoadPage extends StatelessWidget {
                             color: Colors.white,
                             fontSize: 56,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 2,
                           ),
                         ),
                       ),
@@ -150,7 +164,7 @@ class OnRoadPage extends StatelessWidget {
 
               const SizedBox(height: 8),
 
-              // Bottom action row
+              // Action buttons
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -167,7 +181,7 @@ class OnRoadPage extends StatelessWidget {
 
               const SizedBox(height: 12),
 
-              // Bottom balance bar (reactive to UserStore)
+              // Balance bar
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -175,33 +189,26 @@ class OnRoadPage extends StatelessWidget {
                   ),
                 ),
                 padding: const EdgeInsets.only(top: 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ValueListenableBuilder<UserData>(
-                        valueListenable: UserStore.user,
-                        builder: (_, data, __) => RichText(
-                          text: TextSpan(
-                            style: const TextStyle(color: _ink, fontSize: 16),
-                            children: [
-                              const TextSpan(
-                                text: 'Balance: ',
-                                style: TextStyle(color: Color(0xFF444444)),
-                              ),
-                              TextSpan(
-                                text: data.balanceText,
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  color: _ink,
-                                ),
-                              ),
-                            ],
+                child: ValueListenableBuilder<UserData>(
+                  valueListenable: UserStore.user,
+                  builder: (_, data, __) => RichText(
+                    text: TextSpan(
+                      style: const TextStyle(color: _ink, fontSize: 16),
+                      children: [
+                        const TextSpan(
+                          text: 'Balance: ',
+                          style: TextStyle(color: Color(0xFF444444)),
+                        ),
+                        TextSpan(
+                          text: data.balanceText,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -212,11 +219,13 @@ class OnRoadPage extends StatelessWidget {
   }
 }
 
-/// Divider under top bar
+/* ---------- UI helpers ---------- */
+
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
+
   @override
   Widget build(BuildContext context) {
     return const Padding(
@@ -226,9 +235,9 @@ class _TopDivider extends StatelessWidget {
   }
 }
 
-/// Top-left logo image (plain, no border)
 class _LogoImage extends StatelessWidget {
   const _LogoImage();
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -238,32 +247,27 @@ class _LogoImage extends StatelessWidget {
   }
 }
 
-/// Outlined pill button
 class _OutlinedPillButton extends StatelessWidget {
   const _OutlinedPillButton({required this.label, required this.onTap});
+
   final String label;
   final VoidCallback onTap;
   static const double _stroke = 3.0;
+
   @override
   Widget build(BuildContext context) {
-    const _ink = Colors.black;
     return Material(
       color: Colors.white,
       shape: const StadiumBorder(
-        side: BorderSide(width: _stroke, color: _ink),
+        side: BorderSide(width: _stroke, color: Colors.black),
       ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
           child: Text(
             label,
-            style: const TextStyle(
-              color: _ink,
-              fontWeight: FontWeight.w600,
-              fontSize: 16,
-            ),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
         ),
       ),
