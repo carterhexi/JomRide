@@ -32,7 +32,6 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
             children: [
               _buildHeader(context),
               const SizedBox(height: 20),
-
               const Text(
                 'Trip History',
                 style: TextStyle(
@@ -42,13 +41,26 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
                 ),
               ),
               const SizedBox(height: 16),
-
               _buildFilterRow(),
               const SizedBox(height: 20),
-
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: DriverHistoryFirestoreService.historyStream(),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        'History error: ${snapshot.error}',
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    );
+                  }
+
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(
                       child: Padding(
@@ -69,11 +81,15 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
 
                   final filteredList = allHistory.where((item) {
                     if (selectedFilter == 'All') return true;
-                    return (item['status'] ?? '')
-                            .toString()
-                            .toLowerCase() ==
+                    return (item['status'] ?? '').toString().toLowerCase() ==
                         selectedFilter.toLowerCase();
                   }).toList();
+
+                  filteredList.sort((a, b) {
+                    final da = _extractDate(a) ?? DateTime(1970);
+                    final db = _extractDate(b) ?? DateTime(1970);
+                    return db.compareTo(da);
+                  });
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,17 +159,49 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
     );
   }
 
+  DateTime? _extractDate(Map<String, dynamic> item) {
+    final dynamic rawDate = item['date'];
+    final dynamic rawCreatedAt = item['createdAt'];
+    final dynamic rawBookingTime = item['bookingTime'];
+
+    if (rawDate is Timestamp) return rawDate.toDate();
+    if (rawDate is DateTime) return rawDate;
+
+    if (rawCreatedAt is Timestamp) return rawCreatedAt.toDate();
+    if (rawCreatedAt is DateTime) return rawCreatedAt;
+
+    if (rawBookingTime is Timestamp) return rawBookingTime.toDate();
+    if (rawBookingTime is DateTime) return rawBookingTime;
+    if (rawBookingTime is String && rawBookingTime.isNotEmpty) {
+      return DateTime.tryParse(rawBookingTime);
+    }
+
+    return null;
+  }
+
   List<Widget> _buildGroupedHistory(List<Map<String, dynamic>> list) {
     final Map<String, List<Map<String, dynamic>>> grouped = {};
+    final List<String> orderedKeys = [];
 
     for (final item in list) {
-      final String date = _formatGroupDate(item['date'] ?? item['createdAt']);
-      grouped.putIfAbsent(date, () => []).add(item);
+      final dt = _extractDate(item);
+      final String dateKey = dt == null
+          ? 'Unknown'
+          : '${dt.day}/${dt.month}/${dt.year}';
+
+      if (!grouped.containsKey(dateKey)) {
+        grouped[dateKey] = [];
+        orderedKeys.add(dateKey);
+      }
+
+      grouped[dateKey]!.add(item);
     }
 
     final widgets = <Widget>[];
 
-    grouped.forEach((date, items) {
+    for (final date in orderedKeys) {
+      final items = grouped[date] ?? [];
+
       widgets.add(
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -176,7 +224,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
           ),
         );
       }
-    });
+    }
 
     if (widgets.isEmpty) {
       widgets.add(_buildEmpty());
@@ -186,9 +234,10 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
   }
 
   Widget _buildCard(Map<String, dynamic> item) {
-    final isCompleted = item['status'] == 'completed';
+    final status = (item['status'] ?? '').toString().toLowerCase();
+    final isCompleted = status == 'completed';
     final fare = (item['fare'] as num?)?.toDouble() ?? 0.0;
-    final time = _formatDetailDate(item['date'] ?? item['createdAt']);
+    final time = _formatDetailDate(item);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -216,15 +265,13 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
             ),
             child: const Icon(Icons.person, color: Colors.white),
           ),
-
           const SizedBox(width: 14),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item['customerName'] ?? '-',
+                  (item['customerName'] ?? item['name'] ?? '-').toString(),
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -233,7 +280,7 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${item['pickup']} → ${item['dropoff']}',
+                  '${item['pickup'] ?? '-'} → ${item['dropoff'] ?? '-'}',
                   style: const TextStyle(color: Colors.black54),
                 ),
                 const SizedBox(height: 6),
@@ -244,7 +291,6 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
               ],
             ),
           ),
-
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -305,21 +351,9 @@ class _DriverHistoryPageState extends State<DriverHistoryPage> {
     );
   }
 
-  String _formatGroupDate(dynamic value) {
-    final dt = _toDateTime(value);
-    if (dt == null) return 'Unknown';
-    return '${dt.day}/${dt.month}/${dt.year}';
-  }
-
-  String _formatDetailDate(dynamic value) {
-    final dt = _toDateTime(value);
+  String _formatDetailDate(Map<String, dynamic> item) {
+    final dt = _extractDate(item);
     if (dt == null) return 'Unknown time';
     return '${dt.day}/${dt.month}/${dt.year} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
-  }
-
-  DateTime? _toDateTime(dynamic value) {
-    if (value is Timestamp) return value.toDate();
-    if (value is DateTime) return value;
-    return null;
   }
 }

@@ -28,8 +28,10 @@ class DriverHistoryFirestoreService {
     required String status,
   }) async {
     await historyRef.add({
+      'requestId': data['requestId'] ?? '',
       'driverId': currentDriverId,
-      'customerName': data['customerName'] ?? '',
+      'customerId': data['customerId'] ?? '',
+      'customerName': data['customerName'] ?? data['name'] ?? '',
       'pickup': data['pickup'] ?? '',
       'dropoff': data['dropoff'] ?? '',
       'duration': data['duration'] ?? '',
@@ -39,9 +41,11 @@ class DriverHistoryFirestoreService {
       'pickupLng': (data['pickupLng'] as num?)?.toDouble(),
       'dropoffLat': (data['dropoffLat'] as num?)?.toDouble(),
       'dropoffLng': (data['dropoffLng'] as num?)?.toDouble(),
+      'rating': (data['rating'] as num?)?.toInt() ?? 0,
       'status': status.toLowerCase(),
       'date': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
     });
   }
 }

@@ -33,17 +33,24 @@ class DriverActiveTripService {
     await clearExistingActiveTrip();
 
     return activeTripRef.add({
+      'requestId': data['requestId'] ?? data['docId'] ?? '',
       'driverId': driverId,
-      'customerName': data['customerName'] ?? '',
+      'customerId': data['customerId'] ?? '',
+      'name': data['name'] ?? '',
+      'customerName': data['customerName'] ?? data['name'] ?? '',
       'pickup': data['pickup'] ?? '',
       'dropoff': data['dropoff'] ?? '',
       'duration': data['duration'] ?? '',
       'fare': (data['fare'] as num?)?.toDouble() ?? 0.0,
       'phone': data['phone'] ?? '',
+      'bookingTime': data['bookingTime'] ?? '',
+      'isCancelled': data['isCancelled'] ?? false,
+      'rating': data['rating'] ?? 0,
       'pickupLat': (data['pickupLat'] as num?)?.toDouble(),
       'pickupLng': (data['pickupLng'] as num?)?.toDouble(),
       'dropoffLat': (data['dropoffLat'] as num?)?.toDouble(),
       'dropoffLng': (data['dropoffLng'] as num?)?.toDouble(),
+      'status': 'active',
       'date': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
     });

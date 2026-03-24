@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'driver_active_trip_service.dart';
 import 'driver_firestore_service.dart';
-import 'driver_service.dart';
 import 'driver_trip_page.dart';
 
 class DriverRideRequestPage extends StatefulWidget {
@@ -29,16 +28,32 @@ class _DriverRideRequestPageState extends State<DriverRideRequestPage> {
   Future<void> _acceptRequest() async {
     if (_isAccepting) return;
 
+    final String? docId = request['docId'] as String?;
+    final String? driverId = DriverActiveTripService.currentDriverId;
+
+    if (docId == null || docId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid ride request')),
+      );
+      return;
+    }
+
+    if (driverId == null || driverId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No logged-in driver found')),
+      );
+      return;
+    }
+
     setState(() => _isAccepting = true);
 
     try {
-      final String? docId = request['docId'] as String?;
+      final acceptedRequest = await DriverFirestoreService.acceptPendingRequest(
+        docId: docId,
+        driverId: driverId,
+      );
 
-      await DriverActiveTripService.createActiveTrip(request);
-
-      // if (docId != null && docId.isNotEmpty) {
-      //   await DriverFirestoreService.deletePendingRequest(docId);
-      // }
+      await DriverActiveTripService.createActiveTrip(acceptedRequest);
 
       if (!mounted) return;
 
@@ -53,9 +68,11 @@ class _DriverRideRequestPageState extends State<DriverRideRequestPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to accept ride request: $e'),
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
         ),
       );
+
+      Navigator.pop(context);
     } finally {
       if (mounted) {
         setState(() => _isAccepting = false);
@@ -94,7 +111,6 @@ class _DriverRideRequestPageState extends State<DriverRideRequestPage> {
                 ),
               ],
             ),
-
             if (isBusy)
               Container(
                 color: Colors.black26,
@@ -167,7 +183,10 @@ class _DriverRideRequestPageState extends State<DriverRideRequestPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  request['customerName'] ?? '-',
+                  (request['customerName'] ??
+                          request['name'] ??
+                          '-')
+                      .toString(),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -196,11 +215,11 @@ class _DriverRideRequestPageState extends State<DriverRideRequestPage> {
       ),
       child: Column(
         children: [
-          _info('Pickup', request['pickup'] ?? '-'),
+          _info('Pickup', (request['pickup'] ?? '-').toString()),
           const SizedBox(height: 10),
-          _info('Drop-off', request['dropoff'] ?? '-'),
+          _info('Drop-off', (request['dropoff'] ?? '-').toString()),
           const SizedBox(height: 10),
-          _info('Duration', request['duration'] ?? '-'),
+          _info('Duration', (request['duration'] ?? '-').toString()),
         ],
       ),
     );
@@ -249,7 +268,9 @@ class _DriverRideRequestPageState extends State<DriverRideRequestPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            DriverService.formatCurrency(fare),
+            fare == fare.roundToDouble()
+                ? 'RM ${fare.toStringAsFixed(0)}'
+                : 'RM ${fare.toStringAsFixed(2)}',
             style: const TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.bold,
@@ -275,7 +296,7 @@ class _DriverRideRequestPageState extends State<DriverRideRequestPage> {
               ),
             ),
             child: const Text(
-              'Reject',
+              'Back',
               style: TextStyle(color: dark),
             ),
           ),

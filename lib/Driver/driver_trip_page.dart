@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import 'driver_active_trip_service.dart';
+import 'driver_firestore_service.dart';
 import 'driver_history_firestore_service.dart';
 import 'driver_history_page.dart';
 import 'driver_service.dart';
@@ -25,19 +26,37 @@ class _DriverTripPageState extends State<DriverTripPage> {
   static const bg = Color(0xFFF5F7FB);
 
   bool _isCompletingTrip = false;
+  bool _isHandlingCancellation = false;
+  bool _hasHandledCancellation = false;
+  bool _hasNavigatedAway = false;
+
+  Future<void> _goToHistoryPage() async {
+    if (!mounted || _hasNavigatedAway) return;
+    _hasNavigatedAway = true;
+
+    await Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const DriverHistoryPage(),
+      ),
+    );
+  }
 
   Future<void> _completeTrip(
     BuildContext context,
     Map<String, dynamic> trip,
     String uid,
   ) async {
-    if (_isCompletingTrip) return;
+    if (_isCompletingTrip || _isHandlingCancellation) return;
 
     setState(() => _isCompletingTrip = true);
 
     try {
       await DriverHistoryFirestoreService.addHistory(
-        data: trip,
+        data: {
+          ...trip,
+          'rating': 0,
+        },
         status: 'completed',
       );
 
@@ -46,6 +65,14 @@ class _DriverTripPageState extends State<DriverTripPage> {
         fare: (trip['fare'] as num?)?.toDouble() ?? 0.0,
       );
 
+      final requestId = (trip['requestId'] ?? '').toString();
+      if (requestId.isNotEmpty) {
+        await DriverFirestoreService.updatePendingRequestStatus(
+          docId: requestId,
+          status: 'completed',
+        );
+      }
+
       final String? docId = trip['docId'] as String?;
       if (docId != null && docId.isNotEmpty) {
         await DriverActiveTripService.deleteActiveTrip(docId);
@@ -53,22 +80,74 @@ class _DriverTripPageState extends State<DriverTripPage> {
 
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const DriverHistoryPage(),
-        ),
-      );
+      await _goToHistoryPage();
     } catch (e) {
       if (!mounted) return;
-
+      setState(() => _isCompletingTrip = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to complete trip: $e')),
       );
-    } finally {
-      if (mounted) {
-        setState(() => _isCompletingTrip = false);
+    }
+  }
+
+  Future<void> _handleCustomerCancelled(
+    BuildContext context,
+    Map<String, dynamic> trip,
+    Map<String, dynamic> requestData,
+  ) async {
+    if (_isHandlingCancellation || _hasHandledCancellation) return;
+
+    _hasHandledCancellation = true;
+    setState(() => _isHandlingCancellation = true);
+
+    try {
+      final ratingValue = (requestData['rating'] as num?)?.toInt() ?? 0;
+
+      final mergedData = {
+        ...trip,
+        'rating': ratingValue,
+        'isCancelled': true,
+      };
+
+      await DriverHistoryFirestoreService.addHistory(
+        data: mergedData,
+        status: 'cancelled',
+      );
+
+      final String? activeTripDocId = trip['docId'] as String?;
+      if (activeTripDocId != null && activeTripDocId.isNotEmpty) {
+        await DriverActiveTripService.deleteActiveTrip(activeTripDocId);
       }
+
+      final requestId = (trip['requestId'] ?? '').toString();
+      if (requestId.isNotEmpty) {
+        await DriverFirestoreService.updatePendingRequestStatus(
+          docId: requestId,
+          status: 'cancelled',
+          isCancelled: true,
+          rating: ratingValue > 0 ? ratingValue : null,
+        );
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ratingValue > 0
+                ? 'Customer cancelled the order • Rating: ${ratingValue.toStringAsFixed(2)}'
+                : 'Customer cancelled the order',
+          ),
+        ),
+      );
+
+      await _goToHistoryPage();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isHandlingCancellation = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to handle cancelled trip: $e')),
+      );
     }
   }
 
@@ -87,98 +166,124 @@ class _DriverTripPageState extends State<DriverTripPage> {
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
-        child: Stack(
-          children: [
-            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: DriverActiveTripService.activeTripStream(),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return _buildErrorState(context, snapshot.error.toString());
-                }
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: DriverActiveTripService.activeTripStream(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return _buildErrorState(context, snapshot.error.toString());
+            }
 
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: primary),
-                  );
-                }
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                child: CircularProgressIndicator(color: primary),
+              );
+            }
 
-                final docs = snapshot.data?.docs ?? [];
+            final docs = snapshot.data?.docs ?? [];
 
-                if (docs.isEmpty) {
-                  return _buildEmptyState(context);
-                }
-
-                final trip = {
-                  ...docs.first.data(),
-                  'docId': docs.first.id,
-                };
-
-                final fare = (trip['fare'] as num?)?.toDouble() ?? 0.0;
-
-                final pickupLat = (trip['pickupLat'] as num?)?.toDouble();
-                final pickupLng = (trip['pickupLng'] as num?)?.toDouble();
-                final dropoffLat = (trip['dropoffLat'] as num?)?.toDouble();
-                final dropoffLng = (trip['dropoffLng'] as num?)?.toDouble();
-
-                final hasMap = pickupLat != null &&
-                    pickupLng != null &&
-                    dropoffLat != null &&
-                    dropoffLng != null;
-
-                return Column(
-                  children: [
-                    _buildHeader(),
-
-                    if (hasMap)
-                      DriverTripMapSection(
-                        pickupLatLng: LatLng(pickupLat, pickupLng),
-                        dropoffLatLng: LatLng(dropoffLat, dropoffLng),
-                      )
-                    else
-                      Container(
-                        height: 220,
-                        width: double.infinity,
-                        color: Colors.grey.shade300,
-                        child: const Center(child: Text('Map unavailable')),
-                      ),
-
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            DriverTripRouteSection(
-                              pickup: (trip['pickup'] as String?) ?? '-',
-                              dropoff: (trip['dropoff'] as String?) ?? '-',
-                              fare: DriverService.formatCurrency(fare),
-                            ),
-                            const SizedBox(height: 16),
-
-                            DriverTripCustomerSection(
-                              name: (trip['customerName'] as String?) ?? '-',
-                              phone: (trip['phone'] as String?) ?? '-',
-                            ),
-
-                            const SizedBox(height: 24),
-
-                            _buildActions(context, trip, uid),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+            if (docs.isEmpty) {
+              if (_isCompletingTrip || _isHandlingCancellation) {
+                return const Center(
+                  child: CircularProgressIndicator(color: primary),
                 );
-              },
-            ),
+              }
+              return _buildEmptyState(context);
+            }
 
-            if (_isCompletingTrip)
-              Container(
-                color: Colors.black26,
-                child: const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
+            final trip = {
+              ...docs.first.data(),
+              'docId': docs.first.id,
+            };
+
+            final requestId = (trip['requestId'] ?? '').toString();
+            if (requestId.isEmpty) {
+              return _buildErrorState(context, 'Missing requestId');
+            }
+
+            return Stack(
+              children: [
+                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: DriverFirestoreService.requestStream(requestId),
+                  builder: (context, requestSnapshot) {
+                    final requestData = requestSnapshot.data?.data() ?? {};
+                    final requestStatus =
+                        (requestData['status'] ?? '').toString().toLowerCase();
+                    final requestCancelled = requestData['isCancelled'] == true;
+
+                    if ((requestCancelled || requestStatus == 'cancelled') &&
+                        !_isHandlingCancellation &&
+                        !_hasHandledCancellation) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          _handleCustomerCancelled(context, trip, requestData);
+                        }
+                      });
+                    }
+
+                    final fare = (trip['fare'] as num?)?.toDouble() ?? 0.0;
+
+                    final pickupLat = (trip['pickupLat'] as num?)?.toDouble();
+                    final pickupLng = (trip['pickupLng'] as num?)?.toDouble();
+                    final dropoffLat = (trip['dropoffLat'] as num?)?.toDouble();
+                    final dropoffLng = (trip['dropoffLng'] as num?)?.toDouble();
+
+                    final hasMap = pickupLat != null &&
+                        pickupLng != null &&
+                        dropoffLat != null &&
+                        dropoffLng != null;
+
+                    return Column(
+                      children: [
+                        _buildHeader(),
+                        if (hasMap)
+                          DriverTripMapSection(
+                            pickupLatLng: LatLng(pickupLat, pickupLng),
+                            dropoffLatLng: LatLng(dropoffLat, dropoffLng),
+                          )
+                        else
+                          Container(
+                            height: 220,
+                            width: double.infinity,
+                            color: Colors.grey.shade300,
+                            child: const Center(child: Text('Map unavailable')),
+                          ),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              children: [
+                                DriverTripRouteSection(
+                                  pickup: (trip['pickup'] as String?) ?? '-',
+                                  dropoff: (trip['dropoff'] as String?) ?? '-',
+                                  fare: DriverService.formatCurrency(fare),
+                                ),
+                                const SizedBox(height: 16),
+                                DriverTripCustomerSection(
+                                  name: (trip['customerName'] as String?) ??
+                                      (trip['name'] as String?) ??
+                                      '-',
+                                  phone: (trip['phone'] as String?) ?? '-',
+                                ),
+                                const SizedBox(height: 24),
+                                _buildActions(context, trip, uid),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-              ),
-          ],
+                if (_isCompletingTrip || _isHandlingCancellation)
+                  Container(
+                    color: Colors.black26,
+                    child: const Center(
+                      child: CircularProgressIndicator(color: Colors.white),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -301,7 +406,7 @@ class _DriverTripPageState extends State<DriverTripPage> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: _isCompletingTrip
+                onPressed: _isCompletingTrip || _isHandlingCancellation
                     ? null
                     : () {
                         Navigator.push(
@@ -337,7 +442,7 @@ class _DriverTripPageState extends State<DriverTripPage> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                onPressed: _isCompletingTrip
+                onPressed: _isCompletingTrip || _isHandlingCancellation
                     ? null
                     : () {
                         Navigator.push(
@@ -370,7 +475,7 @@ class _DriverTripPageState extends State<DriverTripPage> {
                 borderRadius: BorderRadius.circular(18),
               ),
             ),
-            onPressed: _isCompletingTrip
+            onPressed: _isCompletingTrip || _isHandlingCancellation
                 ? null
                 : () => _completeTrip(context, trip, uid),
             child: _isCompletingTrip

@@ -35,64 +35,75 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
-        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: DriverService.driverStream(uid),
-          builder: (context, driverSnapshot) {
-            final driverData = driverSnapshot.data?.data() ?? {};
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('driver_trip_history')
+              .where('driverId', isEqualTo: uid)
+              .snapshots(),
+          builder: (context, snapshot) {
+            final docs = snapshot.data?.docs ?? [];
 
-            final totalEarnings =
-                (driverData['totalEarnings'] as num?)?.toDouble() ?? 0.0;
-            final totalTrips = (driverData['totalTrips'] as num?)?.toInt() ?? 0;
+            double totalCompletedEarnings = 0.0;
+            int completedTrips = 0;
+            int cancelledTrips = 0;
+
+            for (final doc in docs) {
+              final data = doc.data();
+              final status = (data['status'] ?? '').toString().toLowerCase();
+              final fare = (data['fare'] as num?)?.toDouble() ?? 0.0;
+
+              if (status == 'completed') {
+                completedTrips++;
+                totalCompletedEarnings += fare;
+              } else if (status == 'cancelled') {
+                cancelledTrips++;
+              }
+            }
+
+            final totalTrips = completedTrips + cancelledTrips;
             final cancellationRate =
-                (driverData['cancellationRate'] as num?)?.toDouble() ?? 0.0;
+                totalTrips > 0 ? (cancelledTrips / totalTrips) * 100 : 0.0;
 
-            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('driver_trip_history')
-                  .where('driverId', isEqualTo: uid)
-                  .where('status', isEqualTo: 'completed')
-                  .snapshots(),
-              builder: (context, historySnapshot) {
-                final docs = historySnapshot.data?.docs ?? [];
-                final breakdown = _buildBreakdown(docs, selectedTab);
+            final completedDocs = docs.where((doc) {
+              final status = (doc.data()['status'] ?? '').toString().toLowerCase();
+              return status == 'completed';
+            }).toList();
 
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildTopBar(context),
-                      const SizedBox(height: 18),
-                      _buildHero(totalEarnings),
-                      const SizedBox(height: 16),
-                      _buildTabSelector(),
-                      const SizedBox(height: 24),
-                      _buildStats(totalTrips, cancellationRate),
-                      const SizedBox(height: 26),
+            final breakdown = _buildBreakdown(completedDocs, selectedTab);
 
-                      Text(
-                        '$selectedTab Breakdown',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: dark,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      if (breakdown.isEmpty)
-                        _buildEmpty()
-                      else
-                        ...breakdown.map(
-                          (e) => Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _buildItem(e['label']!, e['amount']!),
-                          ),
-                        ),
-                    ],
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildTopBar(context),
+                  const SizedBox(height: 18),
+                  _buildHero(totalCompletedEarnings),
+                  const SizedBox(height: 16),
+                  _buildTabSelector(),
+                  const SizedBox(height: 24),
+                  _buildStats(completedTrips, cancellationRate),
+                  const SizedBox(height: 26),
+                  Text(
+                    '$selectedTab Breakdown',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: dark,
+                    ),
                   ),
-                );
-              },
+                  const SizedBox(height: 12),
+                  if (breakdown.isEmpty)
+                    _buildEmpty()
+                  else
+                    ...breakdown.map(
+                      (e) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _buildItem(e['label']!, e['amount']!),
+                      ),
+                    ),
+                ],
+              ),
             );
           },
         ),
@@ -150,7 +161,7 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "Total Earnings",
+            'Total Earnings',
             style: TextStyle(color: Colors.white70),
           ),
           const SizedBox(height: 8),
@@ -297,35 +308,65 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
       ),
     );
   }
-  
+
+  DateTime? _extractDate(Map<String, dynamic> data) {
+    final dynamic rawDate = data['date'];
+    final dynamic rawCreatedAt = data['createdAt'];
+    final dynamic rawBookingTime = data['bookingTime'];
+
+    if (rawDate is Timestamp) return rawDate.toDate();
+    if (rawDate is DateTime) return rawDate;
+
+    if (rawCreatedAt is Timestamp) return rawCreatedAt.toDate();
+    if (rawCreatedAt is DateTime) return rawCreatedAt;
+
+    if (rawBookingTime is Timestamp) return rawBookingTime.toDate();
+    if (rawBookingTime is DateTime) return rawBookingTime;
+    if (rawBookingTime is String && rawBookingTime.isNotEmpty) {
+      return DateTime.tryParse(rawBookingTime);
+    }
+
+    return null;
+  }
+
   List<Map<String, String>> _buildBreakdown(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
     String tab,
   ) {
     final Map<String, double> grouped = {};
+    final Map<String, DateTime> sortDates = {};
 
     for (final doc in docs) {
       final data = doc.data();
       final fare = (data['fare'] as num?)?.toDouble() ?? 0.0;
-      final timestamp = data['createdAt'];
+      final date = _extractDate(data);
 
-      if (timestamp is! Timestamp) continue;
+      if (date == null) continue;
 
-      final date = timestamp.toDate();
       String key;
+      DateTime sortDate;
 
       if (tab == 'Daily') {
-        key = '${date.year}-${date.month}-${date.day}';
+        key =
+            '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+        sortDate = DateTime(date.year, date.month, date.day);
       } else if (tab == 'Weekly') {
-        final firstDayOfYear = DateTime(date.year, 1, 1);
-        final weekNumber =
-            ((date.difference(firstDayOfYear).inDays) / 7).floor() + 1;
-        key = 'Week $weekNumber';
+        final startOfWeek = date.subtract(Duration(days: date.weekday - 1));
+        final endOfWeek = startOfWeek.add(const Duration(days: 6));
+        key =
+            '${startOfWeek.day}/${startOfWeek.month} - ${endOfWeek.day}/${endOfWeek.month}/${endOfWeek.year}';
+        sortDate = DateTime(
+          startOfWeek.year,
+          startOfWeek.month,
+          startOfWeek.day,
+        );
       } else {
-        key = '${date.month}/${date.year}';
+        key = '${date.year}-${date.month.toString().padLeft(2, '0')}';
+        sortDate = DateTime(date.year, date.month);
       }
 
       grouped[key] = (grouped[key] ?? 0.0) + fare;
+      sortDates[key] = sortDate;
     }
 
     final result = grouped.entries.map((entry) {
@@ -335,7 +376,12 @@ class _DriverIncomePageState extends State<DriverIncomePage> {
       };
     }).toList();
 
-    result.sort((a, b) => a['label']!.compareTo(b['label']!));
+    result.sort((a, b) {
+      final da = sortDates[a['label']!] ?? DateTime(1970);
+      final db = sortDates[b['label']!] ?? DateTime(1970);
+      return db.compareTo(da);
+    });
+
     return result;
   }
 }

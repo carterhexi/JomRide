@@ -35,68 +35,131 @@ class DriverHomePage extends StatelessWidget {
       body: SafeArea(
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: DriverService.driverStream(uid),
-          builder: (context, snapshot) {
-            final data = snapshot.data?.data() ?? {};
-
-            final isOnline = data['isOnline'] as bool? ?? false;
-            final totalEarnings =
-                (data['totalEarnings'] as num?)?.toDouble() ?? 0.0;
-            final totalTrips = (data['totalTrips'] as num?)?.toInt() ?? 0;
-            final rating = (data['rating'] as num?)?.toDouble() ?? 0.0;
+          builder: (context, driverSnapshot) {
+            final driverData = driverSnapshot.data?.data() ?? {};
+            final isOnline = driverData['isOnline'] as bool? ?? false;
             final driverName =
-                ((data['name'] as String?)?.trim().isNotEmpty ?? false)
-                    ? (data['name'] as String).trim()
+                ((driverData['name'] as String?)?.trim().isNotEmpty ?? false)
+                    ? (driverData['name'] as String).trim()
                     : 'Driver';
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildTopBar(context),
-                  const SizedBox(height: 18),
-                  _buildHeroCard(
-                    driverName: driverName,
-                    isOnline: isOnline,
-                    totalEarnings: totalEarnings,
-                  ),
-                  const SizedBox(height: 16),
-                  _buildStatsRow(
-                    totalTrips: totalTrips,
-                    rating: rating,
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: const [
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('driver_trip_history')
+                  .where('driverId', isEqualTo: uid)
+                  .snapshots(),
+              builder: (context, historySnapshot) {
+                final docs = historySnapshot.data?.docs ?? [];
+
+                double totalCompletedEarnings = 0.0;
+                double todayEarnings = 0.0;
+                int completedTrips = 0;
+                int cancelledTrips = 0;
+
+                final now = DateTime.now();
+
+                for (final doc in docs) {
+                  final data = doc.data();
+                  final status = (data['status'] ?? '').toString().toLowerCase();
+                  final fare = (data['fare'] as num?)?.toDouble() ?? 0.0;
+                  final date = _extractDate(data);
+
+                  if (status == 'completed') {
+                    completedTrips++;
+                    totalCompletedEarnings += fare;
+
+                    if (date != null &&
+                        date.year == now.year &&
+                        date.month == now.month &&
+                        date.day == now.day) {
+                      todayEarnings += fare;
+                    }
+                  } else if (status == 'cancelled') {
+                    cancelledTrips++;
+                  }
+                }
+
+                final totalTrips = completedTrips + cancelledTrips;
+                final cancellationRate = totalTrips > 0
+                    ? (cancelledTrips / totalTrips) * 100
+                    : 0.0;
+
+                final rating = (driverData['rating'] as num?)?.toDouble() ?? 0.0;
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTopBar(context),
+                      const SizedBox(height: 18),
+                      _buildHeroCard(
+                        driverName: driverName,
+                        isOnline: isOnline,
+                        todayEarnings: todayEarnings,
+                      ),
+                      const SizedBox(height: 16),
+                      _buildStatsRow(
+                        completedTrips: completedTrips,
+                        rating: rating,
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: const [
+                          Text(
+                            'New Ride Requests',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: darkSlate,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
                       Text(
-                        'New Ride Requests',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: darkSlate,
+                        isOnline
+                            ? 'Available requests for you right now'
+                            : 'Go online to start receiving ride requests',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.black54,
                         ),
                       ),
+                      const SizedBox(height: 14),
+                      if (!isOnline)
+                        _buildOfflineCard()
+                      else
+                        _buildPendingRequests(),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    isOnline
-                        ? 'Available requests for you right now'
-                        : 'Go online to start receiving ride requests',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.black54,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  if (!isOnline) _buildOfflineCard() else _buildPendingRequests(),
-                ],
-              ),
+                );
+              },
             );
           },
         ),
       ),
     );
+  }
+
+  DateTime? _extractDate(Map<String, dynamic> data) {
+    final dynamic rawDate = data['date'];
+    final dynamic rawCreatedAt = data['createdAt'];
+    final dynamic rawBookingTime = data['bookingTime'];
+
+    if (rawDate is Timestamp) return rawDate.toDate();
+    if (rawDate is DateTime) return rawDate;
+
+    if (rawCreatedAt is Timestamp) return rawCreatedAt.toDate();
+    if (rawCreatedAt is DateTime) return rawCreatedAt;
+
+    if (rawBookingTime is Timestamp) return rawBookingTime.toDate();
+    if (rawBookingTime is DateTime) return rawBookingTime;
+    if (rawBookingTime is String && rawBookingTime.isNotEmpty) {
+      return DateTime.tryParse(rawBookingTime);
+    }
+
+    return null;
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -125,7 +188,8 @@ class DriverHomePage extends StatelessWidget {
           onPressed: () async {
             await FirebaseAuth.instance.signOut();
             if (context.mounted) {
-              Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+              Navigator.of(context)
+                  .pushNamedAndRemoveUntil('/', (route) => false);
             }
           },
           style: TextButton.styleFrom(
@@ -148,7 +212,7 @@ class DriverHomePage extends StatelessWidget {
   Widget _buildHeroCard({
     required String driverName,
     required bool isOnline,
-    required double totalEarnings,
+    required double todayEarnings,
   }) {
     return Container(
       width: double.infinity,
@@ -201,7 +265,9 @@ class DriverHomePage extends StatelessWidget {
                       : const Color(0x1A000000),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: isOnline ? successGreen : Colors.white30,
+                    color: isOnline
+                        ? DriverHomePage.successGreen
+                        : Colors.white30,
                   ),
                 ),
                 child: Row(
@@ -211,7 +277,9 @@ class DriverHomePage extends StatelessWidget {
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: isOnline ? successGreen : Colors.white54,
+                        color: isOnline
+                            ? DriverHomePage.successGreen
+                            : Colors.white54,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -238,49 +306,14 @@ class DriverHomePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance
-                .collection('driver_trip_history')
-                .where('driverId', isEqualTo: DriverService.currentUid)
-                .where('status', isEqualTo: 'completed')
-                .snapshots(),
-            builder: (context, snapshot) {
-              double todayEarnings = 0.0;
-
-              if (snapshot.hasData) {
-                final now = DateTime.now();
-
-                for (final doc in snapshot.data!.docs) {
-                  final data = doc.data();
-
-                  final fare = (data['fare'] as num?)?.toDouble() ?? 0.0;
-                  final timestamp = data['createdAt'];
-
-                  if (timestamp is Timestamp) {
-                    final date = timestamp.toDate();
-
-                    final isToday =
-                        date.year == now.year &&
-                        date.month == now.month &&
-                        date.day == now.day;
-
-                    if (isToday) {
-                      todayEarnings += fare;
-                    }
-                  }
-                }
-              }
-
-              return Text(
-                DriverService.formatCurrency(todayEarnings),
-                style: const TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  height: 1,
-                ),
-              );
-            },
+          Text(
+            DriverService.formatCurrency(todayEarnings),
+            style: const TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+              height: 1,
+            ),
           ),
           const SizedBox(height: 16),
           Container(
@@ -315,7 +348,7 @@ class DriverHomePage extends StatelessWidget {
   }
 
   Widget _buildStatsRow({
-    required int totalTrips,
+    required int completedTrips,
     required double rating,
   }) {
     return Row(
@@ -323,10 +356,10 @@ class DriverHomePage extends StatelessWidget {
         Expanded(
           child: _StatCard(
             title: 'Completed Trips',
-            value: '$totalTrips',
+            value: '$completedTrips',
             icon: Icons.local_taxi_outlined,
             iconBg: const Color(0xFFE0F2FE),
-            iconColor: accentCyan,
+            iconColor: DriverHomePage.accentCyan,
           ),
         ),
         const SizedBox(width: 12),
@@ -336,7 +369,7 @@ class DriverHomePage extends StatelessWidget {
             value: rating > 0 ? '${rating.toStringAsFixed(1)} ★' : '5.0 ★',
             icon: Icons.star_rounded,
             iconBg: const Color(0xFFEEF2FF),
-            iconColor: secondaryIndigo,
+            iconColor: DriverHomePage.secondaryIndigo,
           ),
         ),
       ],
@@ -371,7 +404,7 @@ class DriverHomePage extends StatelessWidget {
             child: const Icon(
               Icons.power_settings_new,
               size: 30,
-              color: primaryBlue,
+              color: DriverHomePage.primaryBlue,
             ),
           ),
           const SizedBox(height: 14),
@@ -380,7 +413,7 @@ class DriverHomePage extends StatelessWidget {
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
-              color: darkSlate,
+              color: DriverHomePage.darkSlate,
             ),
           ),
           const SizedBox(height: 8),
@@ -412,7 +445,7 @@ class DriverHomePage extends StatelessWidget {
             ),
             child: const Center(
               child: CircularProgressIndicator(
-                color: primaryBlue,
+                color: DriverHomePage.primaryBlue,
               ),
             ),
           );
@@ -442,7 +475,7 @@ class DriverHomePage extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: darkSlate,
+                    color: DriverHomePage.darkSlate,
                   ),
                 ),
                 SizedBox(height: 6),
@@ -506,7 +539,10 @@ class DriverHomePage extends StatelessWidget {
               height: 54,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [primaryBlue, accentCyan],
+                  colors: [
+                    DriverHomePage.primaryBlue,
+                    DriverHomePage.accentCyan
+                  ],
                 ),
                 borderRadius: BorderRadius.circular(18),
               ),
@@ -525,7 +561,7 @@ class DriverHomePage extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: darkSlate,
+                      color: DriverHomePage.darkSlate,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -553,7 +589,7 @@ class DriverHomePage extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: primaryBlue,
+                            color: DriverHomePage.primaryBlue,
                           ),
                         ),
                       ),
@@ -563,7 +599,7 @@ class DriverHomePage extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: secondaryIndigo,
+                          color: DriverHomePage.secondaryIndigo,
                         ),
                       ),
                     ],
@@ -582,7 +618,7 @@ class DriverHomePage extends StatelessWidget {
               child: const Icon(
                 Icons.arrow_forward_ios_rounded,
                 size: 16,
-                color: darkSlate,
+                color: DriverHomePage.darkSlate,
               ),
             ),
           ],
