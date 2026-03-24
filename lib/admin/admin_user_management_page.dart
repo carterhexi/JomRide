@@ -126,8 +126,8 @@ class _UserList extends StatelessWidget {
     bool currentSuspended,
     String name,
   ) async {
-    // تم عكس النصوص هنا لتتناسب مع قاعدة بياناتك
-    final action = currentSuspended ? 'suspend' : 'reactivate';
+    // Standard Logic: If suspended, offer to Reactivate. If active, offer to Suspend.
+    final action = currentSuspended ? 'reactivate' : 'suspend';
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -143,12 +143,13 @@ class _UserList extends StatelessWidget {
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: currentSuspended
-                  ? Colors.red
-                  : const Color(0xFF22C55E),
+                  ? const Color(0xFF22C55E)
+                  : Colors.red,
             ),
             child: Text(
-              currentSuspended ? 'Suspend' : 'Reactivate',
-            ), // تم عكسها هنا
+              currentSuspended ? 'Reactivate' : 'Suspend',
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -211,7 +212,10 @@ class _UserList extends StatelessWidget {
             final plateNumber = d['plateNumber'] ?? '-';
             final totalTrips = (d['totalTrips'] as num?)?.toInt() ?? 0;
             final rating = (d['rating'] as num?)?.toDouble() ?? 0.0;
+
+            // Standard Logic: true = Suspended, false/null = Active
             final isSuspended = d['isSuspended'] == true;
+
             final isOnline = d['isOnline'] == true;
             final verificationStatus = d['verificationStatus'] as String?;
 
@@ -325,8 +329,7 @@ class _UserCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        // عكسنا الشرط هنا ليتناسب مع البيانات
-        border: !isSuspended
+        border: isSuspended
             ? Border.all(color: Colors.red.withOpacity(0.3))
             : null,
         boxShadow: [
@@ -345,13 +348,13 @@ class _UserCard extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 22,
-                    backgroundColor: !isSuspended
+                    backgroundColor: isSuspended
                         ? Colors.red.withOpacity(0.1)
                         : const Color(0xFF2563EB).withOpacity(0.1),
                     child: Text(
                       name.isNotEmpty ? name[0].toUpperCase() : '?',
                       style: TextStyle(
-                        color: !isSuspended
+                        color: isSuspended
                             ? Colors.red
                             : const Color(0xFF2563EB),
                         fontWeight: FontWeight.bold,
@@ -359,7 +362,7 @@ class _UserCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (isOnline && isSuspended)
+                  if (isOnline && !isSuspended)
                     Positioned(
                       bottom: 0,
                       right: 0,
@@ -389,8 +392,7 @@ class _UserCard extends StatelessWidget {
                             fontSize: 14,
                           ),
                         ),
-                        // عكسنا الشرط للبادج الأحمر ليعمل بشكل صحيح
-                        if (!isSuspended) ...[
+                        if (isSuspended) ...[
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -446,15 +448,16 @@ class _UserCard extends StatelessWidget {
               TextButton(
                 onPressed: onToggleSuspend,
                 style: TextButton.styleFrom(
-                  foregroundColor: currentSuspendedColor(),
+                  foregroundColor: isSuspended
+                      ? const Color(0xFF22C55E)
+                      : Colors.red,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 6,
                   ),
                 ),
-                // تم عكس الكلمات هنا
                 child: Text(
-                  isSuspended ? 'Suspend' : 'Reactivate',
+                  isSuspended ? 'Reactivate' : 'Suspend',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -466,10 +469,6 @@ class _UserCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Color currentSuspendedColor() {
-    return isSuspended ? Colors.red : const Color(0xFF22C55E);
   }
 }
 

@@ -1,13 +1,12 @@
-// lib/Customer/vouchers_store.dart
 import 'package:flutter/foundation.dart';
 
 class Voucher {
-  Voucher({
+  const Voucher({
     required this.id,
     required this.title,
     required this.description,
     required this.expirationDate,
-    required this.amountRm, // e.g., 5 or 10
+    required this.amountRm,
   });
 
   final String id;
@@ -18,17 +17,16 @@ class Voucher {
 }
 
 class VouchersStore {
-  /// Global, reactive list of available vouchers.
   static final ValueNotifier<List<Voucher>> vouchers =
-      ValueNotifier<List<Voucher>>(<Voucher>[]);
+      ValueNotifier(<Voucher>[]);
 
-  /// Seed exactly once per app run.
   static bool _seeded = false;
 
   static void seedIfEmpty() {
     if (_seeded) return;
+
     if (vouchers.value.isEmpty) {
-      vouchers.value = <Voucher>[
+      vouchers.value = const <Voucher>[
         Voucher(
           id: 'cash-5',
           title: 'RM5 Cash Voucher!',
@@ -44,8 +42,8 @@ class VouchersStore {
           amountRm: 10,
         ),
       ];
-      vouchers.notifyListeners();
     }
+
     _seeded = true;
   }
 }

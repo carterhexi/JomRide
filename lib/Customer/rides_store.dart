@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 class RideEntry {
-  RideEntry({
+  const RideEntry({
     required this.date,
     required this.from,
     required this.to,
@@ -18,5 +18,5 @@ class RideEntry {
 
 class RidesStore {
   static final ValueNotifier<List<RideEntry>> rides =
-      ValueNotifier<List<RideEntry>>(<RideEntry>[]);
+      ValueNotifier(<RideEntry>[]);
 }

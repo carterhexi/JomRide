@@ -1,25 +1,25 @@
-// lib/Customer/wait_driver.dart
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:mae_assignment/Customer/user_store.dart';
-import 'package:mae_assignment/Customer/on_road.dart';
 import 'package:mae_assignment/Customer/customer_main_page.dart';
+import 'package:mae_assignment/Customer/on_road.dart';
+import 'package:mae_assignment/Customer/user_store.dart';
 
 class WaitDriverPage extends StatefulWidget {
   const WaitDriverPage({
     super.key,
     required this.pickup,
     required this.destination,
-    required this.bookingData, // ✅ shared booking state
+    required this.fareAmount,
+    required this.bookingData,
     this.etaText,
     this.distanceText,
   });
 
   final String pickup;
   final String destination;
+  final double fareAmount;
   final Map<String, dynamic> bookingData;
-
   final String? etaText;
   final String? distanceText;
 
@@ -31,25 +31,22 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
   static const double _stroke = 3.0;
   static const _ink = Colors.black;
 
-  late String _eta;
-  late String _distance;
+  late final String _eta;
+  late final String _distance;
 
-  late Timer _dotsTimer;
+  late final Timer _dotsTimer;
   int _dotCount = 0;
 
   @override
   void initState() {
     super.initState();
 
-    // ✅ ensure cancel flag exists
     widget.bookingData['isCancelled'] ??= false;
 
-    // Generate random ETA & distance
     final r = Random();
-    final randomMinutes = 3 + r.nextInt(8); // 3..10
-    final randomKm = 1.0 + r.nextDouble() * 7.0; // 1.0..8.0
-    _eta = widget.etaText ?? '$randomMinutes min';
-    _distance = widget.distanceText ?? '${randomKm.toStringAsFixed(1)} km';
+    _eta = widget.etaText ?? '${3 + r.nextInt(8)} min';
+    _distance =
+        widget.distanceText ?? '${(1 + r.nextDouble() * 7).toStringAsFixed(1)} km';
 
     _dotsTimer = Timer.periodic(const Duration(milliseconds: 600), (_) {
       if (!mounted) return;
@@ -65,7 +62,6 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
 
   String get _title => 'Driver on the way${'.' * _dotCount}';
 
-  /// ✅ Cancel from wait_driver
   void _handleCancel() {
     widget.bookingData['isCancelled'] = true;
 
@@ -75,18 +71,13 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
     );
   }
 
-  /// ✅ Continue to on-road
   void _handleNext() {
-    const double currentBalance = 1000.0;
-    const double fareAmount = 15.0;
-
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => OnRoadPage(
           pickup: widget.pickup,
           destination: widget.destination,
-          currentBalance: currentBalance,
-          fareAmount: fareAmount,
+          fareAmount: widget.fareAmount,
           bookingData: widget.bookingData,
         ),
       ),
@@ -144,7 +135,7 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
               ),
 
               Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -222,18 +213,14 @@ class _WaitDriverPageState extends State<WaitDriverPage> {
   }
 }
 
-/* ---------- UI helpers unchanged ---------- */
-
 class _TopDivider extends StatelessWidget {
   const _TopDivider();
-  static const double _stroke = 3.0;
-  static const _ink = Colors.black;
 
   @override
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.only(top: 8, bottom: 12),
-      child: Divider(height: 0, thickness: _stroke, color: _ink),
+      child: Divider(thickness: 3, color: Colors.black),
     );
   }
 }
@@ -243,10 +230,7 @@ class _LogoImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 53,
-      child: Image.asset('assets/images/JomRideLogo.png', fit: BoxFit.contain),
-    );
+    return Image.asset('assets/images/JomRideLogo.png', height: 53);
   }
 }
 
@@ -255,13 +239,13 @@ class _OutlinedPillButton extends StatelessWidget {
 
   final String label;
   final VoidCallback onTap;
-  static const double _stroke = 3.0;
 
   @override
   Widget build(BuildContext context) {
     return Material(
+      color: Colors.white,
       shape: const StadiumBorder(
-        side: BorderSide(width: _stroke, color: Colors.black),
+        side: BorderSide(width: 3, color: Colors.black),
       ),
       child: InkWell(
         onTap: onTap,
